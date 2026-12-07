@@ -2837,6 +2837,7 @@ export function getWhereaboutsColumnFilterValues(ctx, viewKey, colKey) {
     const landOwner = db.landOwner || row.landOwner || (row.loLastName ? `${row.loLastName}, ${row.loFirstName || ''}` : '') || row.arbName || '—';
     const lotNum = db.lotNumber || row.lotNumber || row.lotNo || '—';
     const subLotNum = db.subLotNumber || row.subLotNumber || '—';
+    const marpoConcerned = db.marpoConcerned || row.marpoConcerned || '—';
 
     const datesMap = {};
     let populatedDatesCount = 0;
@@ -2905,6 +2906,7 @@ export function getWhereaboutsColumnFilterValues(ctx, viewKey, colKey) {
       landOwner: landOwner,
       lotNumber: lotNum,
       subLotNumber: subLotNum,
+      marpoConcerned,
       totalArea: carpableNum,
       carpable: carpableNum,
       areaHas: carpableNum,
@@ -2964,7 +2966,7 @@ export function getWhereaboutsColumnFilterValues(ctx, viewKey, colKey) {
     }
     if (searchVal) {
       const dateText = Object.values(r.datesMap).join(' ');
-      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${dateText} ${r.stage}`.toLowerCase();
+      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${r.marpoConcerned || ''} ${dateText} ${r.stage}`.toLowerCase();
       if (!hay.includes(searchVal.toLowerCase())) return false;
     }
     return true;
@@ -3126,6 +3128,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
     const landOwner = db.landOwner || row.landOwner || (row.loLastName ? `${row.loLastName}, ${row.loFirstName || ''}` : '') || row.arbName || '—';
     const lotNum = db.lotNumber || row.lotNumber || row.lotNo || '—';
     const subLotNum = db.subLotNumber || row.subLotNumber || '—';
+    const marpoConcerned = db.marpoConcerned || row.marpoConcerned || '—';
 
     // Dates map
     const datesMap = {};
@@ -3195,6 +3198,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
       landOwner: landOwner,
       lotNumber: lotNum,
       subLotNumber: subLotNum,
+      marpoConcerned,
       totalArea: carpableNum,
       carpable: carpableNum,
       areaHas: carpableNum,
@@ -3258,7 +3262,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
   if (q) {
     scopeRows = scopeRows.filter((r) => {
       const dateText = Object.values(r.datesMap).join(' ');
-      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${dateText} ${r.stage}`.toLowerCase();
+      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${r.marpoConcerned || ''} ${dateText} ${r.stage}`.toLowerCase();
       return hay.includes(q);
     });
   }
@@ -5310,7 +5314,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
     if (q) {
       matrixScopeRows = matrixScopeRows.filter((r) => {
         const dateText = Object.values(r.datesMap || {}).join(' ');
-        const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${dateText} ${r.stage}`.toLowerCase();
+        const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.lotNumber} ${r.subLotNumber} ${r.marpoConcerned || ''} ${dateText} ${r.stage}`.toLowerCase();
         return hay.includes(q);
       });
     }
@@ -6002,6 +6006,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
                   <span class="col-filter-caret">▾</span>
                 </button>
               </th>
+              <th>MARPO Concerned</th>
               <th class="right">Total Area (HAS)</th>
               <th class="right">CARPable Area (HAS)</th>
               ${cfg.dates
@@ -6070,7 +6075,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
             ${pagedRows.length === 0
         ? `
               <tr>
-                <td colspan="${9 + cfg.dates.length}" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
+                <td colspan="${10 + cfg.dates.length}" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
                   <div style="font-size:15px;font-weight:700;margin-bottom:4px;">No ${esc(cfg.tabName)} records match the selected filters</div>
                   <div style="font-size:12px;">Try clearing search or changing the province / date status filters.</div>
                 </td>
@@ -6103,6 +6108,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
                       <div><strong>${esc(r.landOwner)}</strong></div>
                       <div class="text-muted">Title: ${esc(r.titleNumber)}</div>
                     </td>
+                    <td style="font-size:12px;">${esc(r.marpoConcerned || '—')}</td>
                     <td class="right" style="font-weight:600;font-variant-numeric:tabular-nums;">
                       ${fmtArea(r.totalArea || r.areaHas || r.carpable)} <span style="font-size:10.5px;color:var(--text-muted)">HAS</span>
                     </td>
@@ -6896,6 +6902,214 @@ export function renderEasternVisayasMapPanelHtml({ provRows = [], provTotals = {
   `;
 }
 
+export function renderMarpoMilestoneRankingSectionHtml({
+  state,
+  schemas,
+  selectedCode = 'ALL',
+  selectedMilestone = 'ALL',
+  sortBy = 'area'
+} = {}) {
+  const isAllProv = !selectedCode || selectedCode === 'ALL';
+  const optoolObj = state?.allOptool || state?.optool || {};
+  const allDbRows = (state?.allDatabase && state.allDatabase.length > 0)
+    ? state.allDatabase
+    : (optoolObj.Database || []);
+  const dbMap = new Map();
+  for (const db of allDbRows) {
+    const rawKey = String(db.lhid || '').trim().toLowerCase();
+    const cleanKey = formatLhidDisplay(db.lhid).toLowerCase();
+    if (cleanKey && !dbMap.has(cleanKey)) dbMap.set(cleanKey, db);
+    if (rawKey && !dbMap.has(rawKey)) dbMap.set(rawKey, db);
+  }
+
+  const milestones = [
+    { key: 'ALL', label: 'All Milestones', short: 'All' },
+    { key: 'CF(DOC)', label: 'CF Documentation', short: 'CF' },
+    { key: 'Survey', label: 'Land Survey', short: 'Survey' },
+    { key: 'MOV', label: 'Land Valuation (MOV)', short: 'MOV' },
+    { key: 'RegistrationDistribution', label: 'Reg. & Distribution', short: 'Reg/Dist' },
+    { key: 'Installation', label: 'Installation', short: 'Inst' }
+  ];
+
+  const activeMilestone = milestones.some((m) => m.key === selectedMilestone) ? selectedMilestone : 'ALL';
+  const tabsToScan = activeMilestone === 'ALL'
+    ? ['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution', 'Installation']
+    : [activeMilestone];
+
+  const getLinkedDb = (r) => {
+    const cleanKey = formatLhidDisplay(r?.lhid || '').toLowerCase();
+    const rawKey = String(r?.lhid || '').trim().toLowerCase();
+    return (cleanKey ? dbMap.get(cleanKey) : null) || (rawKey ? dbMap.get(rawKey) : null) || {};
+  };
+
+  const getProvName = (r, db) => (
+    r.provs || r.Provs || r.PROVS || r.province || r.provincename || r.prov ||
+    r.PROVINCE || r.Province || r.ProvinceName ||
+    db.province || db.provincename || db.Province || db.ProvinceName || ''
+  );
+
+  const matchesProv = (prov) => {
+    if (isAllProv) return true;
+    if (!prov) return false;
+    const code = resolveProvinceCode(prov, schemas);
+    return code ? code === selectedCode : matchProvinceName(prov, selectedCode);
+  };
+
+  const getArea = (r, db) => parseNumericValue(
+    r.areaTenanted || r['AREA TENANTED (Has)'] || r['Area Tenanted (Has)'] ||
+    r.areaPerTitle || r['AREA PER TITLE (Has)'] || r.totalArea || r.carpable ||
+    r.areaHas || r.areaHas1 || r.areaHas2 || r.computedArea ||
+    db.totalArea || db.carpable || 0
+  );
+
+  const marpoMap = new Map();
+  let unassignedLhs = 0;
+  let unassignedArea = 0;
+
+  for (const tab of tabsToScan) {
+    const rows = tab === 'RegistrationDistribution'
+      ? (optoolObj.RegistrationDistribution || optoolObj['Registration/Distribution'] || [])
+      : (optoolObj[tab] || []);
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const db = getLinkedDb(r);
+      const prov = getProvName(r, db);
+      if (!matchesProv(prov)) continue;
+      const area = getArea(r, db);
+      const rawMarpo = String(db.marpoConcerned || r.marpoConcerned || '').trim();
+      if (!rawMarpo || rawMarpo === '—' || rawMarpo === '-') {
+        unassignedLhs += 1;
+        unassignedArea += area;
+        continue;
+      }
+      const normKey = rawMarpo.toLowerCase().replace(/\s+/g, ' ');
+      let entry = marpoMap.get(normKey);
+      if (!entry) {
+        entry = {
+          name: rawMarpo,
+          province: prov || '—',
+          lhs: 0,
+          area: 0,
+          byMilestone: {
+            'CF(DOC)': 0,
+            Survey: 0,
+            MOV: 0,
+            RegistrationDistribution: 0,
+            Installation: 0
+          }
+        };
+        marpoMap.set(normKey, entry);
+      }
+      entry.lhs += 1;
+      entry.area += area;
+      entry.byMilestone[tab] = (entry.byMilestone[tab] || 0) + 1;
+    }
+  }
+
+  const ranked = Array.from(marpoMap.values()).sort((a, b) => {
+    if (sortBy === 'lhs') {
+      return (b.lhs - a.lhs) || (b.area - a.area) || a.name.localeCompare(b.name);
+    }
+    return (b.area - a.area) || (b.lhs - a.lhs) || a.name.localeCompare(b.name);
+  });
+
+  const totalRankedLhs = ranked.reduce((s, m) => s + m.lhs, 0);
+  const totalRankedArea = ranked.reduce((s, m) => s + m.area, 0);
+  const provBadge = isAllProv ? 'Region VIII' : selectedCode;
+  const activeLabel = milestones.find((m) => m.key === activeMilestone)?.label || 'All Milestones';
+
+  return `
+    <div class="panel" id="dash-marpo-ranking-panel" style="margin-top: 16px;">
+      <div class="panel-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h3 class="panel-title">🏆 MARPO Concerned Ranking per Milestone</h3>
+          <p class="panel-subtitle">
+            ${esc(activeLabel)} • ${esc(provBadge)} • <strong>${ranked.length}</strong> ranked MARPO(s), <strong>${totalRankedLhs.toLocaleString()}</strong> LHs (${fmtArea(totalRankedArea)} HAS)${unassignedLhs > 0 ? ` • ${unassignedLhs.toLocaleString()} unassigned` : ''}
+          </p>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge badge-amber" style="font-size:11px;font-weight:700;">Localhost Only</span>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            ${milestones.map((m) => `
+              <button
+                type="button"
+                class="btn btn-xs ${activeMilestone === m.key ? 'btn-primary' : 'btn-secondary'}"
+                data-marpo-rank-milestone="${esc(m.key)}"
+              >${esc(m.label)}</button>
+            `).join('')}
+          </div>
+          <button
+            type="button"
+            class="btn btn-xs btn-secondary"
+            data-marpo-rank-sort="${sortBy === 'area' ? 'lhs' : 'area'}"
+            title="Toggle ranking metric between Area (HAS) and Landholdings (LHs)"
+          >Sort: ${sortBy === 'area' ? 'Area (HAS)' : 'LHs Count'}</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="prov-breakdown-table" id="marpo-ranking-table">
+          <thead>
+            <tr style="background:var(--dar-green-dark, #0a361d);">
+              <th style="width:72px;color:#ffffff;" class="center">Rank</th>
+              <th style="color:#ffffff;">MARPO Concerned (First Name, Middle Name, Last Name)</th>
+              <th style="color:#ffffff;">Province</th>
+              <th class="right" style="color:#ffffff;">LHs</th>
+              <th class="right" style="color:#ffffff;">Area (HAS)</th>
+              ${activeMilestone === 'ALL' ? '<th style="color:#ffffff;">Milestone Breakdown (LHs)</th>' : ''}
+              <th class="right" style="width:140px;color:#ffffff;">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ranked.length === 0
+      ? `
+              <tr>
+                <td colspan="${activeMilestone === 'ALL' ? 7 : 6}" class="text-center" style="padding:24px;color:var(--text-muted);">
+                  No MARPO Concerned records found for <strong>${esc(activeLabel)}</strong>${isAllProv ? '' : ` in <strong>${esc(selectedCode)}</strong>`}. Encode <strong>MARPO Concerned</strong> in <em>Optool Support List(tagging of Target)</em> to populate rankings.
+                </td>
+              </tr>
+            `
+      : ranked.map((m, idx) => {
+        const rank = idx + 1;
+        const medal = rank === 1 ? '🥇 ' : rank === 2 ? '🥈 ' : rank === 3 ? '🥉 ' : '';
+        const shareBase = sortBy === 'lhs' ? totalRankedLhs : totalRankedArea;
+        const shareVal = sortBy === 'lhs' ? m.lhs : m.area;
+        const sharePct = shareBase > 0 ? ((shareVal / shareBase) * 100).toFixed(1) : '0.0';
+        return `
+                  <tr>
+                    <td class="center" style="font-weight:800;">
+                      <span class="badge ${rank <= 3 ? 'badge-green' : 'badge-gray'}">${medal}#${rank}</span>
+                    </td>
+                    <td style="font-weight:700;">${esc(m.name)}</td>
+                    <td><span class="badge badge-gray">${esc(m.province)}</span></td>
+                    <td class="right num"><strong>${m.lhs.toLocaleString()}</strong></td>
+                    <td class="right mono num" style="font-weight:700;color:var(--dar-green, #0f4d2a);">${fmtArea(m.area)}</td>
+                    ${activeMilestone === 'ALL'
+            ? `<td style="font-size:11px;white-space:nowrap;">
+                        <span class="badge badge-gray" title="CF Documentation">CF: ${m.byMilestone['CF(DOC)'] || 0}</span>
+                        <span class="badge badge-gray" title="Land Survey">Srv: ${m.byMilestone.Survey || 0}</span>
+                        <span class="badge badge-gray" title="Land Valuation">MOV: ${m.byMilestone.MOV || 0}</span>
+                        <span class="badge badge-gray" title="Reg. & Distribution">Reg: ${m.byMilestone.RegistrationDistribution || 0}</span>
+                        <span class="badge badge-gray" title="Installation">Inst: ${m.byMilestone.Installation || 0}</span>
+                      </td>`
+            : ''}
+                    <td class="right">
+                      <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
+                        <div style="width:64px;height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;">
+                          <div style="width:${Math.min(100, Number(sharePct))}%;height:100%;background:var(--dar-green, #0f4d2a);"></div>
+                        </div>
+                        <span class="mono" style="font-size:11px;font-weight:700;">${sharePct}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+      }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 export function renderMilestoneWhereaboutsSectionHtml({ breakdown, selectedCode, provRows = [] } = {}) {
   const isAll = !selectedCode || selectedCode === 'ALL';
   const node = DEFAULT_CF_PROVINCES.find((p) => p.code === selectedCode);
@@ -7171,6 +7385,11 @@ export function renderDashboardView(ctx) {
 
   const activeMapCode = ctx.dashboardMapProvince || 'ALL';
   const dashRightTab = ctx.dashboardRightPanelTab || 'map';
+  const isLocalhost = typeof ctx.isLocalhost === 'boolean'
+    ? ctx.isLocalhost
+    : (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || ''));
+  const marpoRankMilestone = ctx.marpoRankMilestone || 'ALL';
+  const marpoRankSort = ctx.marpoRankSort || 'area';
 
   const activeMilestoneBreakdown = computeMilestoneWhereaboutsBreakdown(state, schemas, activeMapCode);
 
@@ -7374,6 +7593,17 @@ export function renderDashboardView(ctx) {
       provRows: provBreakdownRows
     })}
     </div>
+    ${isLocalhost
+      ? `<div id="dash-marpo-ranking-container">
+          ${renderMarpoMilestoneRankingSectionHtml({
+        state,
+        schemas,
+        selectedCode: activeMapCode,
+        selectedMilestone: marpoRankMilestone,
+        sortBy: marpoRankSort
+      })}
+        </div>`
+      : ''}
   `;
 }
 
@@ -7661,7 +7891,8 @@ export const LINKED_DB_PROFILE_FIELDS = [
   { key: 'lotNumber', label: 'LotNumber', type: 'text' },
   { key: 'subLotNumber', label: 'SubLotNumber', type: 'text' },
   { key: 'totalArea', label: 'Total Area (HAS)', type: 'decimal', isArea: true },
-  { key: 'carpable', label: 'CARPable', type: 'decimal', isArea: true }
+  { key: 'carpable', label: 'CARPable', type: 'decimal', isArea: true },
+  { key: 'marpoConcerned', label: 'MARPO Concerned', type: 'text' }
 ];
 
 const LINKED_DB_TABLE_TABS = new Set(['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution']);
@@ -7877,7 +8108,8 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
     'totalArea',
     'carpable',
     'ladStatus',
-    'workability'
+    'workability',
+    'marpoConcerned'
   ],
   'CF(DOC)': DEFAULT_OPTOOL_CF_PREVIEW_KEYS,
   Survey: [
@@ -9669,6 +9901,7 @@ export function renderSurveySupportListModalHtml({
               <th style="color:#ffffff;">MUNICIPALITY</th>
               <th style="color:#ffffff;">BARANGAY</th>
               <th style="color:#ffffff;">LANDOWNER / TITLE</th>
+              <th style="color:#ffffff;">MARPO CONCERNED</th>
               <th class="right" style="color:#ffffff;">TOTAL AREA (HAS)</th>
               <th class="right" style="color:#ffffff;">CARPABLE AREA (HAS)</th>
               <th style="color:#ffffff;">CURRENT STATUS</th>
@@ -9684,7 +9917,7 @@ export function renderSurveySupportListModalHtml({
             ${rows.length === 0
       ? `
               <tr>
-                <td colspan="15" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
+                <td colspan="16" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
                   <div style="font-size:14px;font-weight:700;color:var(--text);">${isBalanceMode
         ? `All current Survey records for ${esc(provLabel)} have completed this milestone!`
         : 'No landholdings found for this selection'
@@ -9712,6 +9945,7 @@ export function renderSurveySupportListModalHtml({
                   <div style="font-weight:600;font-size:12px;">${esc(r.landOwner)}</div>
                   <div style="font-size:11px;color:var(--text-muted);">Title: ${esc(r.titleNumber)}</div>
                 </td>
+                <td style="font-size:12px;">${esc(r.marpoConcerned || '—')}</td>
                 <td class="right font-bold" style="color:#ffffff;opacity:0.95;">${fmtArea(r.totalArea || r.areaHas || r.carpable)} HAS</td>
                 <td class="right font-bold" style="color:#86efac;">${fmtArea(r.carpable || r.totalArea)} HAS</td>
                 <td>
@@ -9772,7 +10006,7 @@ export function renderCfSupportListModalHtml({
       { key: 'reportedMonth', shortLabel: 'Reported Month' }
     ];
 
-  const colSpanCount = 10 + effectiveDates.length + 1;
+  const colSpanCount = 11 + effectiveDates.length + 1;
 
   return `
     <div class="cf-support-list-modal" style="display:flex;flex-direction:column;gap:14px;max-height:80vh;">
@@ -9836,6 +10070,7 @@ export function renderCfSupportListModalHtml({
               <th style="color:#ffffff;">MUNICIPALITY</th>
               <th style="color:#ffffff;">BARANGAY</th>
               <th style="color:#ffffff;">LANDOWNER / TITLE</th>
+              <th style="color:#ffffff;">MARPO CONCERNED</th>
               <th class="right" style="color:#ffffff;">TOTAL AREA (HAS)</th>
               <th class="right" style="color:#ffffff;">CARPABLE AREA (HAS)</th>
               <th style="color:#ffffff;">STAGE / STATUS</th>
@@ -9873,6 +10108,7 @@ export function renderCfSupportListModalHtml({
                     </div>
                     <div style="font-size:11px;color:var(--text-muted);">Title: ${esc(r.titleNumber || '—')}${r.lotNumber && r.lotNumber !== '—' ? ` • Lot: ${esc(r.lotNumber)}` : ''}${r.subLotNumber && r.subLotNumber !== '—' ? ` • Sub-Lot: ${esc(r.subLotNumber)}` : ''}</div>
                   </td>
+                  <td style="font-size:12px;">${esc(r.marpoConcerned || '—')}</td>
                   <td class="right font-mono font-bold" style="color:var(--text-muted);">${fmtArea(r.totalArea || r.areaHas || r.carpable || 0)} HAS</td>
                   <td class="right font-mono font-bold" style="color:var(--dar-green,#0f4d2a);">${fmtArea(r.carpable || r.totalArea || 0)} HAS</td>
                   <td>

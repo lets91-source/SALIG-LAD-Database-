@@ -507,7 +507,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'ladStatus', header: 'Lad Status', label: 'LAD Status', group: 'Status & Pipeline', type: 'select', options: LAD_STATUS_OPTIONS },
     { key: 'workability', header: 'Workability', label: 'Workability', group: 'Status & Pipeline', type: 'select', options: WORKABILITY_OPTIONS },
     { key: 'milestoneTarget', header: 'Milestone Target', label: 'Milestone Target', group: 'Status & Pipeline', type: 'select', options: MILESTONE_TARGET_TABS },
-    { key: 'year', header: 'Year', label: 'Year', group: 'Status & Pipeline', type: 'text' }
+    { key: 'year', header: 'Year', label: 'Year', group: 'Status & Pipeline', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Status & Pipeline', type: 'text', placeholder: 'First Name, Middle Name, Last Name' }
   ],
   'CF(DOC)': [
     { key: 'lhid', header: 'LHID', label: 'LHID', group: 'Identification', type: 'text' },
@@ -694,7 +695,8 @@ export const OPTOOL_PREVIEW_COLUMNS = {
     'totalArea',
     'carpable',
     'ladStatus',
-    'workability'
+    'workability',
+    'marpoConcerned'
   ],
   'CF(DOC)': [
     'lhid',

@@ -9,6 +9,7 @@ import {
   renderProvTableDetailHtml,
   computeMilestoneWhereaboutsBreakdown,
   renderMilestoneWhereaboutsSectionHtml,
+  renderMarpoMilestoneRankingSectionHtml,
   renderMilestonesView,
   renderOptoolView,
   renderOptoolPartial,
@@ -60,6 +61,8 @@ const appState = {
   provinceScope: null,
   dashboardMapProvince: 'ALL',
   dashboardRightPanelTab: 'map',
+  marpoRankMilestone: 'ALL',
+  marpoRankSort: 'area',
   usersList: [],
   pendingUserCount: 0,
   schemas: null,
@@ -1192,6 +1195,8 @@ function renderActiveView() {
     activeOptoolTab: appState.activeOptoolTab,
     dashboardMapProvince: appState.dashboardMapProvince || 'ALL',
     dashboardRightPanelTab: appState.dashboardRightPanelTab || 'map',
+    marpoRankMilestone: appState.marpoRankMilestone || 'ALL',
+    marpoRankSort: appState.marpoRankSort || 'area',
     execMilestoneFilter: appState.execMilestoneFilter || 'ALL',
     execProvinceFilter: appState.execProvinceFilter || 'ALL'
   };
@@ -2823,11 +2828,12 @@ function openOptoolModal(tabName, existingRow, rowIndex) {
       }
       const inputType = c.type === 'decimal' ? 'number' : c.type === 'date' ? 'date' : 'text';
       const extraAttr = c.type === 'decimal' ? 'step="0.0001"' : '';
+      const placeholderAttr = c.placeholder ? `placeholder="${esc(c.placeholder)}"` : '';
       return `
         ${groupHtml}
         <div class="${fieldClass}">
           <label for="opt-${esc(c.key)}">${esc(c.label)}</label>
-          <input id="opt-${esc(c.key)}" name="${esc(c.key)}" type="${inputType}" ${extraAttr} class="form-control" value="${esc(
+          <input id="opt-${esc(c.key)}" name="${esc(c.key)}" type="${inputType}" ${extraAttr} ${placeholderAttr} class="form-control" value="${esc(
         val
       )}" />
         </div>${linkedAfterLhid}
@@ -3237,6 +3243,19 @@ function updateDashboardMapSelection(container, code) {
     });
   }
 
+  const marpoRankEl = container.querySelector('#dash-marpo-ranking-container');
+  if (marpoRankEl && typeof window !== 'undefined' && window.__DASHBOARD_PROV_DATA__) {
+    const { state, schemas } = window.__DASHBOARD_PROV_DATA__;
+    marpoRankEl.innerHTML = renderMarpoMilestoneRankingSectionHtml({
+      state,
+      schemas,
+      selectedCode: code,
+      selectedMilestone: appState.marpoRankMilestone || 'ALL',
+      sortBy: appState.marpoRankSort || 'area'
+    });
+    bindMarpoRankingEvents(marpoRankEl);
+  }
+
   // 5. Highlight the corresponding table row in Provincial Breakdown
   const table = container.querySelector('.prov-breakdown-table');
   if (table) {
@@ -3249,6 +3268,22 @@ function updateDashboardMapSelection(container, code) {
       }
     });
   }
+}
+
+function bindMarpoRankingEvents(scopeEl) {
+  if (!scopeEl) return;
+  scopeEl.querySelectorAll('[data-marpo-rank-milestone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      appState.marpoRankMilestone = btn.dataset.marpoRankMilestone || 'ALL';
+      renderActiveView();
+    });
+  });
+  scopeEl.querySelectorAll('[data-marpo-rank-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      appState.marpoRankSort = btn.dataset.marpoRankSort || 'area';
+      renderActiveView();
+    });
+  });
 }
 
 function bindDashboardViewEvents(container) {
@@ -3291,6 +3326,7 @@ function bindDashboardViewEvents(container) {
       renderActiveView();
     });
   });
+  bindMarpoRankingEvents(container);
   container.querySelectorAll('[data-nep-metric]').forEach((btn) => {
     btn.addEventListener('click', () => {
       appState.nepMetricMode = btn.dataset.nepMetric;
@@ -6235,6 +6271,7 @@ function exportWhereaboutsCsv(viewKey) {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
+      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
       totalArea: (totalAreaNum || carpableNum).toFixed(4),
       carpable: (carpableNum || totalAreaNum).toFixed(4),
       areaHas: (carpableNum || totalAreaNum).toFixed(4),
@@ -6277,13 +6314,13 @@ function exportWhereaboutsCsv(viewKey) {
   if (searchVal) {
     rows = rows.filter((r) => {
       const dateText = Object.values(r.datesMap).join(' ');
-      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${dateText} ${r.stage}`.toLowerCase();
+      const hay = `${r.lhid} ${r.province} ${r.municipality} ${r.barangay} ${r.landOwner} ${r.titleNumber} ${r.marpoConcerned || ''} ${dateText} ${r.stage}`.toLowerCase();
       return hay.includes(searchVal);
     });
   }
 
   const dateHeaders = cfg.dates.map((d) => d.label.replace(/\n/g, ' '));
-  const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'TitleNumber', 'LandOwner', 'Total_Area_HAS', 'CARPable_HAS', ...dateHeaders, 'Whereabouts_Status'];
+  const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'TitleNumber', 'LandOwner', 'MARPO Concerned', 'Total_Area_HAS', 'CARPable_HAS', ...dateHeaders, 'Whereabouts_Status'];
   const headerLine = headers.map((h) => `"${h}"`).join(',');
   const lines = rows.map((r) => {
     const dateVals = cfg.dates.map((d) => r.datesMap[d.key] || 'Pending');
@@ -6294,6 +6331,7 @@ function exportWhereaboutsCsv(viewKey) {
       r.barangay,
       r.titleNumber,
       r.landOwner,
+      r.marpoConcerned || '—',
       r.totalArea,
       r.carpable,
       ...dateVals,
@@ -6375,6 +6413,7 @@ function getCfSupportRows(appState, tabName = 'CF(DOC)') {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
+      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
       totalArea: totalAreaNum || carpableNum,
       carpable: carpableNum || totalAreaNum,
       areaHas: carpableNum || totalAreaNum,
@@ -6541,6 +6580,7 @@ function getSurveySupportRows(appState) {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
+      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
       totalArea: totalAreaNum || carpableNum,
       carpable: carpableNum || totalAreaNum,
       areaHas: carpableNum || totalAreaNum,
@@ -6714,6 +6754,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
       'Barangay',
       'Landowner',
       'Title Number',
+      'MARPO Concerned',
       'Total Area (HAS)',
       'CARPable Area (HAS)',
       'Current Status',
@@ -6729,6 +6770,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
       'Barangay',
       'Landowner',
       'Title Number',
+      'MARPO Concerned',
       'Total Area (HAS)',
       'CARPable Area (HAS)',
       'Current Status',
@@ -6747,6 +6789,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
       'Barangay',
       'Landowner',
       'Title Number',
+      'MARPO Concerned',
       'Total Area (HAS)',
       'CARPable Area (HAS)',
       'Current Status',
@@ -6776,6 +6819,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
           escapeCsv(r.barangay),
           escapeCsv(r.landOwner),
           escapeCsv(r.titleNumber),
+          escapeCsv(r.marpoConcerned || '—'),
           fmtArea(r.totalArea || r.areaHas || r.carpable),
           fmtArea(r.carpable || r.totalArea),
           escapeCsv(r.currentStatus || r.stage || ''),
@@ -6797,6 +6841,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
           escapeCsv(r.barangay),
           escapeCsv(r.landOwner),
           escapeCsv(r.titleNumber),
+          escapeCsv(r.marpoConcerned || '—'),
           fmtArea(r.totalArea || r.areaHas || r.carpable),
           fmtArea(r.carpable || r.totalArea),
           escapeCsv(r.currentStatus || r.stage || ''),
@@ -6817,6 +6862,7 @@ function exportSupportListCsv(rows, { province, status, targetYear, tabName, dat
           escapeCsv(r.barangay),
           escapeCsv(r.landOwner),
           escapeCsv(r.titleNumber),
+          escapeCsv(r.marpoConcerned || '—'),
           fmtArea(r.totalArea || r.areaHas || r.carpable),
           fmtArea(r.carpable || r.totalArea),
           escapeCsv(r.currentStatus || r.stage || ''),

@@ -114,7 +114,7 @@ const OPTOOL_SCHEMA_HEADERS = {
     'SurveyStatus', 'TargetYear', 'PipelineYear', 'problematic',
     'Total Area', 'ComputedArea', 'DistributedArea', 'SurveyNumber', 'LotNumber', 'Sub Lot Number',
     'CARPable', 'NONCARPable', 'Optool Status', 'CurrentStatusDesc',
-    'NewLandSize', 'Lad Status', 'Workability', 'Milestone Target', 'Year'
+    'NewLandSize', 'Lad Status', 'Workability', 'Milestone Target', 'Year', 'MARPO Concerned'
   ],
   'CF(DOC)': [
     'LHID', 'DENR Certification', 'ASP',

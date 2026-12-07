@@ -85,7 +85,7 @@ test('Schema & Region VIII Registry integrity', () => {
   assert.equal(REGIONAL_REGISTRY.length, 7);
   assert.equal(REGIONAL_REGISTRY[0].spreadsheetId, '1jTVJSQlUcWyZFxm6Pxqj9L62q9NtLyhUy1ifYqqb0Lw');
 
-  assert.equal(OPTOOL_SHEET_SCHEMAS.Database.length, 28);
+  assert.equal(OPTOOL_SHEET_SCHEMAS.Database.length, 29);
   const subLotCol = OPTOOL_SHEET_SCHEMAS.Database.find((c) => c.key === 'subLotNumber');
   assert.equal(subLotCol?.header, 'Sub Lot Number');
   assert.equal(subLotCol?.label, 'Sub Lot Number');
@@ -294,7 +294,8 @@ test('Schema & Region VIII Registry integrity', () => {
     'totalArea',
     'carpable',
     'ladStatus',
-    'workability'
+    'workability',
+    'marpoConcerned'
   ]);
 
   assert.equal(inferProvinceCodeFromMunicipality('Ormoc City'), 'LEY');
@@ -420,7 +421,7 @@ test('HTTP Server end-to-end API routes', async () => {
     assert.equal(bootRes.status, 200);
     const boot = await bootRes.json();
     assert.equal(boot.schemas.registry.length, 7);
-    assert.equal(boot.schemas.optoolPreviewCols.Database.length, 15);
+    assert.equal(boot.schemas.optoolPreviewCols.Database.length, 16);
     assert.ok(boot.gasScript.includes('runRegionalETL'));
     assert.ok(boot.gasHtml.includes('getHubBootstrap'));
 
@@ -668,7 +669,7 @@ test('OPTool table displays linked Database columns right after LHID for CF(DOC)
     ).map((m) => ({ span: Number(m[1]), label: m[2] }));
     assert.deepEqual(groupBands, [
       { span: 1, label: 'Identification' },
-      { span: 12, label: 'Database Parcel Details' },
+      { span: 13, label: 'Database Parcel Details' },
       { span: 6, label: 'DARPO Compliance' },
       { span: 18, label: 'DARRO Compliance' },
       { span: 1, label: 'DARPO Compliance' },
@@ -6732,6 +6733,154 @@ test('Test 65: Land Valuation (MOV) has Area Acquisition beside Sub Lot Number a
     }, WHEREABOUTS_CONFIGS['mov-whereabouts']);
 
     assert.ok(movWhereaboutsHtml.includes('MOV Scanned File'), 'Whereabouts ledger renders MOV Scanned File badge link for Land Valuation');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Test 66: MARPO Concerned (First Name, Middle Name, Last Name) added to Database and shown across all Milestones', async () => {
+  const { LINKED_DB_PROFILE_FIELDS, DEFAULT_OPTOOL_PREVIEW_KEYS, renderOptoolView } = await import('../../public/views.js');
+
+  // 1. Database schema & preview columns
+  const dbCols = OPTOOL_SHEET_SCHEMAS.Database;
+  const marpoCol = dbCols.find((c) => c.key === 'marpoConcerned');
+  assert.ok(marpoCol, 'marpoConcerned must exist in OPTOOL_SHEET_SCHEMAS.Database');
+  assert.strictEqual(marpoCol.header, 'MARPO Concerned');
+  assert.ok(marpoCol.label.includes('First Name, Middle Name, Last Name'), 'Label must show format (First Name, Middle Name, Last Name)');
+  assert.strictEqual(marpoCol.placeholder, 'First Name, Middle Name, Last Name');
+  assert.ok(OPTOOL_PREVIEW_COLUMNS.Database.includes('marpoConcerned'), 'marpoConcerned must be in OPTOOL_PREVIEW_COLUMNS.Database');
+  assert.ok(DEFAULT_OPTOOL_PREVIEW_KEYS.Database.includes('marpoConcerned'), 'marpoConcerned must be in DEFAULT_OPTOOL_PREVIEW_KEYS.Database');
+
+  // 2. gas/Code.gs Database headers match OPTOOL_SHEET_SCHEMAS.Database exactly
+  const gasCode = fs.readFileSync(path.resolve('gas/Code.gs'), 'utf8');
+  const match = gasCode.match(/const OPTOOL_SCHEMA_HEADERS = (\{[\s\S]*?\n\});/);
+  assert.ok(match, 'OPTOOL_SCHEMA_HEADERS missing from gas/Code.gs');
+  const gasHeaders = new Function(`return (${match[1]});`)();
+  assert.deepEqual(gasHeaders.Database, dbCols.map((c) => c.header), 'gas/Code.gs Database headers must match OPTOOL_SHEET_SCHEMAS.Database');
+
+  // 3. LINKED_DB_PROFILE_FIELDS includes marpoConcerned
+  assert.ok(
+    LINKED_DB_PROFILE_FIELDS.some((f) => f.key === 'marpoConcerned' && f.label === 'MARPO Concerned'),
+    'LINKED_DB_PROFILE_FIELDS must include marpoConcerned'
+  );
+
+  // 4. All milestone OPTool views, Whereabouts views, and Support List modals show MARPO Concerned
+  const dir = makeTempDir();
+  try {
+    const store = new ConsolidatedStore(dir);
+    const sampleMarpo = 'Juan Miguel Dela Cruz';
+    store.state.optool.Database = [{
+      lhid: '801000099',
+      province: 'Leyte',
+      municipality: 'Palo',
+      barangay: 'San Jose',
+      landOwner: 'Sample Landowner',
+      titleNumber: 'T-9999',
+      totalArea: 5.0,
+      carpable: 5.0,
+      marpoConcerned: sampleMarpo
+    }];
+    store.state.optool['CF(DOC)'] = [{ lhid: '801000099', dateFiConducted: '2026-05-01' }];
+    store.state.optool.Survey = [{ lhid: '801000099', dateRss: '2026-05-02' }];
+    store.state.optool.MOV = [{ lhid: '801000099', ppuDate: '2026-05-03' }];
+    store.state.optool.RegistrationDistribution = [{ lhid: '801000099', dateRegistered: '2026-05-04' }];
+    store.state.optool.Installation = [{ lhid: '801000099', dateOfInstallation: '2026-05-05' }];
+
+    const schemas = { optoolTabs: OPTOOL_SHEET_SCHEMAS, optoolPreviewCols: OPTOOL_PREVIEW_COLUMNS };
+    for (const tab of ['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution']) {
+      const optHtml = renderOptoolView({
+        state: store.state,
+        schemas,
+        optoolTab: tab,
+        optoolSearch: '',
+        optoolProvinceFilter: 'ALL',
+        optoolPage: 1,
+        optoolPageSize: 50,
+        optoolColPage: 1,
+        optoolColPageSize: 30
+      });
+      assert.ok(optHtml.includes('MARPO Concerned'), `${tab} OPTool table header includes MARPO Concerned`);
+      assert.ok(optHtml.includes(sampleMarpo), `${tab} OPTool table displays linked MARPO Concerned value`);
+    }
+
+    for (const wKey of ['cf-whereabouts', 'survey-whereabouts', 'mov-whereabouts', 'regdist-whereabouts', 'installation-whereabouts']) {
+      const wHtml = renderMilestoneWhereaboutsView({
+        state: store.state,
+        schemas,
+        filters: { province: 'ALL' },
+        whereaboutsFilter: 'ALL',
+        whereaboutsSearch: '',
+        activeWhereaboutsColFilters: {},
+        whereaboutsColPage: 1
+      }, WHEREABOUTS_CONFIGS[wKey]);
+      assert.ok(wHtml.includes('MARPO Concerned'), `${wKey} ledger includes MARPO Concerned column`);
+      assert.ok(wHtml.includes(sampleMarpo), `${wKey} ledger displays linked MARPO Concerned value`);
+    }
+
+    const surveyModal = renderSurveySupportListModalHtml({
+      rows: [{ lhid: '801000099', province: 'Leyte', municipality: 'Palo', barangay: 'San Jose', landOwner: 'Sample Landowner', titleNumber: 'T-9999', marpoConcerned: sampleMarpo, totalArea: 5, carpable: 5 }]
+    });
+    assert.ok(surveyModal.includes('MARPO CONCERNED') && surveyModal.includes(sampleMarpo), 'Survey support list modal shows MARPO Concerned');
+
+    const cfModal = renderCfSupportListModalHtml({
+      rows: [{ lhid: '801000099', province: 'Leyte', municipality: 'Palo', barangay: 'San Jose', landOwner: 'Sample Landowner', titleNumber: 'T-9999', marpoConcerned: sampleMarpo, totalArea: 5, carpable: 5 }]
+    });
+    assert.ok(cfModal.includes('MARPO CONCERNED') && cfModal.includes(sampleMarpo), 'CF/Milestone support list modal shows MARPO Concerned');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Test 67: Localhost-only Dashboard Ranking per MARPO per Milestone', async () => {
+  const { renderDashboardView, renderMarpoMilestoneRankingSectionHtml } = await import('../../public/views.js');
+  const dir = makeTempDir();
+  try {
+    const store = new ConsolidatedStore(dir);
+    store.state.optool.Database = [
+      { lhid: '801000001', province: 'Leyte', totalArea: 10.5, carpable: 10.5, ladStatus: 'LAD Balance', marpoConcerned: 'Ana Maria Santos' },
+      { lhid: '801000002', province: 'Leyte', totalArea: 4.25, carpable: 4.25, ladStatus: 'LAD Balance', marpoConcerned: 'Pedro Jose Reyes' },
+      { lhid: '801000003', province: 'Samar', totalArea: 8.0, carpable: 8.0, ladStatus: 'LAD Balance', marpoConcerned: 'Pedro Jose Reyes' }
+    ];
+    store.state.optool['CF(DOC)'] = [
+      { lhid: '801000001', dateFiConducted: '2026-06-01' },
+      { lhid: '801000002', dateFiConducted: '2026-06-02' }
+    ];
+    store.state.optool.Survey = [
+      { lhid: '801000003', dateRss: '2026-06-03' }
+    ];
+
+    const schemas = { optoolTabs: OPTOOL_SHEET_SCHEMAS, optoolPreviewCols: OPTOOL_PREVIEW_COLUMNS, registry: REGIONAL_REGISTRY };
+
+    // 1. Shown on localhost
+    const localDashHtml = renderDashboardView({
+      state: store.state,
+      analytics: { kpis: {}, provincialBreakdown: [] },
+      schemas,
+      isLocalhost: true,
+      marpoRankMilestone: 'ALL'
+    });
+    assert.ok(localDashHtml.includes('id="dash-marpo-ranking-panel"'), 'Dashboard includes MARPO ranking panel on localhost');
+    assert.ok(localDashHtml.includes('Localhost Only'), 'Localhost Only badge shown');
+    assert.ok(localDashHtml.indexOf('Pedro Jose Reyes') < localDashHtml.indexOf('Ana Maria Santos'), 'Pedro (12.25 HAS across CF+Survey) ranks #1 ahead of Ana (10.50 HAS)');
+
+    // 2. Hidden when not localhost
+    const prodDashHtml = renderDashboardView({
+      state: store.state,
+      analytics: { kpis: {}, provincialBreakdown: [] },
+      schemas,
+      isLocalhost: false
+    });
+    assert.strictEqual(prodDashHtml.includes('id="dash-marpo-ranking-panel"'), false, 'Dashboard hides MARPO ranking panel outside localhost');
+
+    // 3. Per-milestone filter (CF(DOC) only -> Ana 10.50 HAS ranks #1 ahead of Pedro 4.25 HAS)
+    const cfRankHtml = renderMarpoMilestoneRankingSectionHtml({
+      state: store.state,
+      schemas,
+      selectedCode: 'ALL',
+      selectedMilestone: 'CF(DOC)',
+      sortBy: 'area'
+    });
+    assert.ok(cfRankHtml.indexOf('Ana Maria Santos') < cfRankHtml.indexOf('Pedro Jose Reyes'), 'In CF(DOC), Ana (10.50 HAS) ranks #1 ahead of Pedro (4.25 HAS)');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

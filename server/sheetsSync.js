@@ -97,6 +97,7 @@ function buildHeaderMapping(headerRowValues, schemaCols) {
             (col.key === 'epebStatus' && cleanNorm.includes('epebstatus')) ||
             (col.key === 'ladStatus' && (norm === 'lad' || norm === 'ladcolumn' || norm === 'ladstatus')) ||
             (col.key === 'workability' && norm === 'workability') ||
+            (col.key === 'marpoConcerned' && (cleanNorm.includes('marpoconcerned') || norm.includes('marpo concerned') || cleanNorm === 'marpo')) ||
             (col.key === 'carperLadForm42' && (norm.includes('form42') || norm.includes('form47'))) ||
             (col.key === 'pdfFile' && (norm.includes('form46') || norm.includes('pdffile') || norm === 'pdf' || cleanNorm.includes('movscannedfile') || cleanNorm.includes('scannedfile') || cleanNorm.includes('movpdf'))) ||
             (col.key === 'areaAcquisition' && (cleanNorm.includes('areaacquisition') || cleanNorm.includes('acquisitionarea') || cleanNorm === 'areaacq' || cleanNorm === 'acquisition')) ||
