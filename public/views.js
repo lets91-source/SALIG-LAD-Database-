@@ -1457,11 +1457,48 @@ export function renderNepView(ctx) {
   `;
 }
 
+export function mapTargetSummaryMilestoneToMarpoKey(msKey) {
+  const s = String(msKey || '').trim().toLowerCase();
+  if (!s || s === 'all' || s === 'overall') return 'ALL';
+  if (s === 'cf_doc' || s === 'cf(doc)' || s === 'cf') return 'CF(DOC)';
+  if (s === 'land_survey' || s === 'survey') return 'Survey';
+  if (s === 'land_valuation' || s === 'mov') return 'MOV';
+  if (s === 'ep_cloa_registration' || s === 'ep_cloa_distribution' || s === 'registrationdistribution') return 'RegistrationDistribution';
+  if (s === 'installation') return 'Installation';
+  if (s === 'leasehold') return 'Leasehold';
+  return 'ALL';
+}
+
 export function renderTargetSummaryView(ctx) {
+  const effectiveProv = (ctx.execProvinceFilter && ctx.execProvinceFilter !== 'ALL')
+    ? ctx.execProvinceFilter
+    : ((ctx.filters?.province && ctx.filters.province !== 'ALL') ? ctx.filters.province : 'ALL');
+  const effectiveYear = (ctx.filters?.milestoneYear && ctx.filters.milestoneYear !== 'ALL')
+    ? String(ctx.filters.milestoneYear).trim()
+    : 'ALL';
+  const derivedMilestone = (ctx.execMilestoneFilter && ctx.execMilestoneFilter !== 'ALL')
+    ? mapTargetSummaryMilestoneToMarpoKey(ctx.execMilestoneFilter)
+    : ((ctx.nepMilestoneTableFilter && ctx.nepMilestoneTableFilter !== 'ALL')
+      ? mapTargetSummaryMilestoneToMarpoKey(ctx.nepMilestoneTableFilter)
+      : 'ALL');
+  const effectiveMilestone = (ctx.marpoRankMilestone && ctx.marpoRankMilestone !== 'ALL')
+    ? ctx.marpoRankMilestone
+    : derivedMilestone;
+
   return `
     ${renderEmptyWorkspaceCallout(ctx.state)}
     ${renderMilestoneNepSection(ctx)}
     ${renderExecutiveLadDashboard(ctx)}
+    <div id="target-summary-marpo-ranking-container">
+      ${renderMarpoMilestoneRankingSectionHtml({
+    state: ctx.state,
+    schemas: ctx.schemas,
+    selectedCode: effectiveProv,
+    selectedMilestone: effectiveMilestone,
+    selectedYear: effectiveYear,
+    sortBy: ctx.marpoRankSort || 'area'
+  })}
+    </div>
   `;
 }
 
@@ -6946,9 +6983,11 @@ export function renderMarpoMilestoneRankingSectionHtml({
   schemas,
   selectedCode = 'ALL',
   selectedMilestone = 'ALL',
+  selectedYear = 'ALL',
   sortBy = 'area'
 } = {}) {
   const isAllProv = !selectedCode || selectedCode === 'ALL';
+  const isAllYear = !selectedYear || selectedYear === 'ALL';
   const optoolObj = state?.allOptool || state?.optool || {};
   const allDbRows = (state?.allDatabase && state.allDatabase.length > 0)
     ? state.allDatabase
@@ -6967,7 +7006,8 @@ export function renderMarpoMilestoneRankingSectionHtml({
     { key: 'Survey', label: 'Land Survey', short: 'Survey' },
     { key: 'MOV', label: 'Land Valuation (MOV)', short: 'MOV' },
     { key: 'RegistrationDistribution', label: 'Reg. & Distribution', short: 'Reg/Dist' },
-    { key: 'Installation', label: 'Installation', short: 'Inst' }
+    { key: 'Installation', label: 'Installation', short: 'Inst' },
+    { key: 'Leasehold', label: 'Leasehold', short: 'LH' }
   ];
 
   const activeMilestone = milestones.some((m) => m.key === selectedMilestone) ? selectedMilestone : 'ALL';
@@ -6994,6 +7034,13 @@ export function renderMarpoMilestoneRankingSectionHtml({
     return code ? code === selectedCode : matchProvinceName(prov, selectedCode);
   };
 
+  const matchesYear = (r, db) => {
+    if (isAllYear) return true;
+    const rawYr = String(r?.targetYear || r?.['Target Year'] || r?.['Year Target'] || r?.year || db?.targetYear || db?.year || '').trim();
+    const ym = rawYr.replace(/\.0+$/, '').match(/\b(20\d{2})\b/);
+    return ym ? ym[1] === String(selectedYear).trim() : rawYr === String(selectedYear).trim();
+  };
+
   const getArea = (r, db) => parseNumericValue(
     r.areaTenanted || r['AREA TENANTED (Has)'] || r['Area Tenanted (Has)'] ||
     r.areaPerTitle || r['AREA PER TITLE (Has)'] || r.totalArea || r.carpable ||
@@ -7001,60 +7048,145 @@ export function renderMarpoMilestoneRankingSectionHtml({
     db.totalArea || db.carpable || 0
   );
 
+  const normalizeMilestoneKey = (rawVal) => {
+    const s = String(rawVal || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!s) return '';
+    if (s === 'cf' || s === 'cfdoc' || s.includes('claimfolder')) return 'CF(DOC)';
+    if (s === 'survey' || s.includes('landsurvey')) return 'Survey';
+    if (s === 'mov' || s.includes('landvaluation')) return 'MOV';
+    if (s.includes('registration') || s.includes('regdist') || s === 'epcloa') return 'RegistrationDistribution';
+    if (s.includes('install')) return 'Installation';
+    if (s.includes('leasehold')) return 'Leasehold';
+    return '';
+  };
+
+  const isRowAccomplishedForMarpo = (tab, r) => {
+    if (!r || typeof r !== 'object') return false;
+    const hasVal = (v) => {
+      const s = String(v ?? '').trim();
+      return s !== '' && s !== '-' && s !== '—' && s.toLowerCase() !== 'null';
+    };
+    if (tab === 'CF(DOC)') {
+      return hasVal(r.reportedMonth || r['Reported Month']) || (hasVal(r.dateFiConducted) && hasVal(r.datePreparedSigned));
+    }
+    if (tab === 'Survey') {
+      return hasVal(r.reportedMonth || r['Reported Month']) || hasVal(r.aspDate);
+    }
+    if (tab === 'MOV') {
+      return hasVal(r.reportedMonth || r['Reported Month']) || hasVal(r.dateTransLbpAoc);
+    }
+    if (tab === 'RegistrationDistribution') {
+      return hasVal(r.monthReported || r['MONTH REPORTED']) || hasVal(r.dateOfDistribution) || hasVal(r.dateRegistered);
+    }
+    if (tab === 'Installation') {
+      return hasVal(r.monthReported || r['MONTH REPORTED']) || hasVal(r.dateOfInstallation) || String(r.installedStatus || '').trim().toLowerCase() === 'yes';
+    }
+    if (tab === 'Leasehold') {
+      return hasVal(r.reportMonth || r['Report Month (Words)']) || hasVal(r.datePlrRegistered) || hasVal(r.dateContractRegistered);
+    }
+    return false;
+  };
+
   const marpoMap = new Map();
   let unassignedLhs = 0;
   let unassignedArea = 0;
 
+  const ensureMarpoEntry = (rawMarpo, prov) => {
+    const normKey = rawMarpo.toLowerCase().replace(/\s+/g, ' ');
+    let entry = marpoMap.get(normKey);
+    if (!entry) {
+      entry = {
+        name: rawMarpo,
+        province: prov || '—',
+        targetLhs: 0,
+        targetArea: 0,
+        accompLhs: 0,
+        accompArea: 0,
+        byMilestone: {
+          'CF(DOC)': { targetLhs: 0, accompLhs: 0 },
+          Survey: { targetLhs: 0, accompLhs: 0 },
+          MOV: { targetLhs: 0, accompLhs: 0 },
+          RegistrationDistribution: { targetLhs: 0, accompLhs: 0 },
+          Installation: { targetLhs: 0, accompLhs: 0 },
+          Leasehold: { targetLhs: 0, accompLhs: 0 }
+        }
+      };
+      marpoMap.set(normKey, entry);
+    }
+    return entry;
+  };
+
   for (const tab of tabsToScan) {
-    const rows = tab === 'RegistrationDistribution'
+    const tabRows = tab === 'RegistrationDistribution'
       ? (optoolObj.RegistrationDistribution || optoolObj['Registration/Distribution'] || [])
-      : (optoolObj[tab] || []);
-    for (const r of rows) {
+      : tab === 'Leasehold'
+        ? (state?.leasehold || optoolObj.Leasehold || [])
+        : (optoolObj[tab] || []);
+    const seenTargetLhids = new Set();
+
+    // 1. Scan Milestone tab rows (counts both Target and Accomplishment)
+    for (const r of tabRows) {
       if (!r || typeof r !== 'object') continue;
       const db = getLinkedDb(r);
       const prov = getProvName(r, db);
-      if (!matchesProv(prov)) continue;
+      if (!matchesProv(prov) || !matchesYear(r, db)) continue;
       const area = getArea(r, db);
+      const cleanLhid = formatLhidDisplay(r.lhid || '').toLowerCase();
+      if (cleanLhid) seenTargetLhids.add(cleanLhid);
+
       const rawMarpo = String(r.marpoConcerned || db.marpoConcerned || '').trim();
       if (!rawMarpo || rawMarpo === '—' || rawMarpo === '-') {
         unassignedLhs += 1;
         unassignedArea += area;
         continue;
       }
-      const normKey = rawMarpo.toLowerCase().replace(/\s+/g, ' ');
-      let entry = marpoMap.get(normKey);
-      if (!entry) {
-        entry = {
-          name: rawMarpo,
-          province: prov || '—',
-          lhs: 0,
-          area: 0,
-          byMilestone: {
-            'CF(DOC)': 0,
-            Survey: 0,
-            MOV: 0,
-            RegistrationDistribution: 0,
-            Installation: 0
-          }
-        };
-        marpoMap.set(normKey, entry);
+      const entry = ensureMarpoEntry(rawMarpo, prov);
+      entry.targetLhs += 1;
+      entry.targetArea += area;
+      entry.byMilestone[tab].targetLhs += 1;
+      if (isRowAccomplishedForMarpo(tab, r)) {
+        entry.accompLhs += 1;
+        entry.accompArea += area;
+        entry.byMilestone[tab].accompLhs += 1;
       }
-      entry.lhs += 1;
-      entry.area += area;
-      entry.byMilestone[tab] = (entry.byMilestone[tab] || 0) + 1;
+    }
+
+    // 2. Scan Database rows tagged to this milestoneTarget that aren't already in tabRows (adds to Target)
+    for (const db of allDbRows) {
+      if (!db || typeof db !== 'object') continue;
+      if (normalizeMilestoneKey(db.milestoneTarget) !== tab) continue;
+      const cleanLhid = formatLhidDisplay(db.lhid || '').toLowerCase();
+      if (cleanLhid && seenTargetLhids.has(cleanLhid)) continue;
+      const prov = getProvName(db, db);
+      if (!matchesProv(prov) || !matchesYear(db, db)) continue;
+      const area = getArea(db, db);
+      const rawMarpo = String(db.marpoConcerned || '').trim();
+      if (!rawMarpo || rawMarpo === '—' || rawMarpo === '-') {
+        unassignedLhs += 1;
+        unassignedArea += area;
+        continue;
+      }
+      if (cleanLhid) seenTargetLhids.add(cleanLhid);
+      const entry = ensureMarpoEntry(rawMarpo, prov);
+      entry.targetLhs += 1;
+      entry.targetArea += area;
+      entry.byMilestone[tab].targetLhs += 1;
     }
   }
 
   const ranked = Array.from(marpoMap.values()).sort((a, b) => {
     if (sortBy === 'lhs') {
-      return (b.lhs - a.lhs) || (b.area - a.area) || a.name.localeCompare(b.name);
+      return (b.accompLhs - a.accompLhs) || (b.targetLhs - a.targetLhs) || (b.accompArea - a.accompArea) || a.name.localeCompare(b.name);
     }
-    return (b.area - a.area) || (b.lhs - a.lhs) || a.name.localeCompare(b.name);
+    return (b.accompArea - a.accompArea) || (b.targetArea - a.targetArea) || (b.accompLhs - a.accompLhs) || a.name.localeCompare(b.name);
   });
 
-  const totalRankedLhs = ranked.reduce((s, m) => s + m.lhs, 0);
-  const totalRankedArea = ranked.reduce((s, m) => s + m.area, 0);
+  const totalTargetLhs = ranked.reduce((s, m) => s + m.targetLhs, 0);
+  const totalTargetArea = ranked.reduce((s, m) => s + m.targetArea, 0);
+  const totalAccompLhs = ranked.reduce((s, m) => s + m.accompLhs, 0);
+  const totalAccompArea = ranked.reduce((s, m) => s + m.accompArea, 0);
   const provBadge = isAllProv ? 'Region VIII' : selectedCode;
+  const yearBadge = isAllYear ? '' : ` • ${selectedYear}`;
   const activeLabel = milestones.find((m) => m.key === activeMilestone)?.label || 'All Milestones';
 
   return `
@@ -7063,11 +7195,10 @@ export function renderMarpoMilestoneRankingSectionHtml({
         <div>
           <h3 class="panel-title">🏆 MARPO Concerned Ranking per Milestone</h3>
           <p class="panel-subtitle">
-            ${esc(activeLabel)} • ${esc(provBadge)} • <strong>${ranked.length}</strong> ranked MARPO(s), <strong>${totalRankedLhs.toLocaleString()}</strong> LHs (${fmtArea(totalRankedArea)} HAS)${unassignedLhs > 0 ? ` • ${unassignedLhs.toLocaleString()} unassigned` : ''}
+            ${esc(activeLabel)} • ${esc(provBadge)}${esc(yearBadge)} • <strong>${ranked.length}</strong> ranked MARPO(s) • Target: <strong>${totalTargetLhs.toLocaleString()}</strong> LHs (${fmtArea(totalTargetArea)} HAS) • Accomp.: <strong>${totalAccompLhs.toLocaleString()}</strong> LHs (${fmtArea(totalAccompArea)} HAS)${unassignedLhs > 0 ? ` • ${unassignedLhs.toLocaleString()} unassigned` : ''}
           </p>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span class="badge badge-amber" style="font-size:11px;font-weight:700;">Localhost Only</span>
           <div style="display:flex;gap:4px;flex-wrap:wrap;">
             ${milestones.map((m) => `
               <button
@@ -7091,23 +7222,30 @@ export function renderMarpoMilestoneRankingSectionHtml({
             <span style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#111827;font-size:11.5px;font-weight:800;padding:3px 12px;border-radius:999px;letter-spacing:0.4px;text-transform:uppercase;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
               🎀 Top 5 MARPOs — ${esc(activeLabel)}
             </span>
-            <span style="font-size:11.5px;color:#d1fae5;">Ranked by ${sortBy === 'area' ? 'Area (HAS)' : 'LHs Count'}</span>
+            <span style="font-size:11.5px;color:#d1fae5;">Ranked by Accomplishment (${sortBy === 'area' ? 'Area HAS' : 'LHs Count'})</span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(185px, 1fr));gap:10px;">
             ${ranked.slice(0, 5).map((m, idx) => {
               const rank = idx + 1;
               const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '⭐';
               const accent = rank === 1 ? '#fbbf24' : rank === 2 ? '#e5e7eb' : rank === 3 ? '#fdba74' : '#86efac';
+              const ratePct = sortBy === 'lhs'
+                ? (m.targetLhs > 0 ? ((m.accompLhs / m.targetLhs) * 100).toFixed(1) : '0.0')
+                : (m.targetArea > 0 ? ((m.accompArea / m.targetArea) * 100).toFixed(1) : '0.0');
               return `
-                <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);border-top:3px solid ${accent};border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;">
+                <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);border-top:3px solid ${accent};border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                     <span style="font-size:12px;font-weight:800;color:${accent};">${medal} TOP #${rank}</span>
                     <span style="font-size:10.5px;background:rgba(255,255,255,0.15);padding:1px 6px;border-radius:4px;color:#ecfdf5;">${esc(m.province)}</span>
                   </div>
                   <div style="font-size:12.5px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(m.name)}">${esc(m.name)}</div>
-                  <div style="font-size:11px;color:#d1fae5;display:flex;justify-content:space-between;">
-                    <span><strong>${m.lhs.toLocaleString()}</strong> LHs</span>
-                    <span class="mono"><strong>${fmtArea(m.area)}</strong> HAS</span>
+                  <div style="font-size:10.5px;color:#d1fae5;display:flex;justify-content:space-between;">
+                    <span>Target: <strong>${m.targetLhs}</strong> LHs</span>
+                    <span class="mono">${fmtArea(m.targetArea)} HAS</span>
+                  </div>
+                  <div style="font-size:10.5px;color:#86efac;display:flex;justify-content:space-between;">
+                    <span>Accomp: <strong>${m.accompLhs}</strong> LHs (${ratePct}%)</span>
+                    <span class="mono"><strong>${fmtArea(m.accompArea)}</strong> HAS</span>
                   </div>
                 </div>
               `;
@@ -7122,10 +7260,10 @@ export function renderMarpoMilestoneRankingSectionHtml({
               <th style="width:72px;color:#ffffff;" class="center">Rank</th>
               <th style="color:#ffffff;">MARPO Concerned (First Name, Middle Name, Last Name)</th>
               <th style="color:#ffffff;">Province</th>
-              <th class="right" style="color:#ffffff;">LHs</th>
-              <th class="right" style="color:#ffffff;">Area (HAS)</th>
-              ${activeMilestone === 'ALL' ? '<th style="color:#ffffff;">Milestone Breakdown (LHs)</th>' : ''}
-              <th class="right" style="width:140px;color:#ffffff;">Share</th>
+              <th class="right" style="color:#ffffff;">Target (LHs / HAS)</th>
+              <th class="right" style="color:#ffffff;">Accomplishment (LHs / HAS)</th>
+              ${activeMilestone === 'ALL' ? '<th style="color:#ffffff;">Milestone (Accomp / Target)</th>' : ''}
+              <th class="right" style="width:140px;color:#ffffff;">% Accomp.</th>
             </tr>
           </thead>
           <tbody>
@@ -7140,9 +7278,9 @@ export function renderMarpoMilestoneRankingSectionHtml({
       : ranked.map((m, idx) => {
         const rank = idx + 1;
         const medal = rank === 1 ? '🥇 ' : rank === 2 ? '🥈 ' : rank === 3 ? '🥉 ' : '';
-        const shareBase = sortBy === 'lhs' ? totalRankedLhs : totalRankedArea;
-        const shareVal = sortBy === 'lhs' ? m.lhs : m.area;
-        const sharePct = shareBase > 0 ? ((shareVal / shareBase) * 100).toFixed(1) : '0.0';
+        const rateBase = sortBy === 'lhs' ? m.targetLhs : m.targetArea;
+        const rateVal = sortBy === 'lhs' ? m.accompLhs : m.accompArea;
+        const ratePct = rateBase > 0 ? ((rateVal / rateBase) * 100).toFixed(1) : (rateVal > 0 ? '100.0' : '0.0');
         return `
                   <tr>
                     <td class="center" style="font-weight:800;">
@@ -7150,23 +7288,29 @@ export function renderMarpoMilestoneRankingSectionHtml({
                     </td>
                     <td style="font-weight:700;">${esc(m.name)}</td>
                     <td><span class="badge badge-gray">${esc(m.province)}</span></td>
-                    <td class="right num"><strong>${m.lhs.toLocaleString()}</strong></td>
-                    <td class="right mono num" style="font-weight:700;color:var(--dar-green, #0f4d2a);">${fmtArea(m.area)}</td>
+                    <td class="right">
+                      <div class="num" style="font-weight:700;">${m.targetLhs.toLocaleString()} LHs</div>
+                      <div class="mono" style="font-size:11px;color:var(--text-muted);">${fmtArea(m.targetArea)} HAS</div>
+                    </td>
+                    <td class="right">
+                      <div class="num" style="font-weight:700;color:var(--dar-green, #0f4d2a);">${m.accompLhs.toLocaleString()} LHs</div>
+                      <div class="mono" style="font-size:11px;font-weight:700;color:var(--dar-green, #0f4d2a);">${fmtArea(m.accompArea)} HAS</div>
+                    </td>
                     ${activeMilestone === 'ALL'
             ? `<td style="font-size:11px;white-space:nowrap;">
-                        <span class="badge badge-gray" title="CF Documentation">CF: ${m.byMilestone['CF(DOC)'] || 0}</span>
-                        <span class="badge badge-gray" title="Land Survey">Srv: ${m.byMilestone.Survey || 0}</span>
-                        <span class="badge badge-gray" title="Land Valuation">MOV: ${m.byMilestone.MOV || 0}</span>
-                        <span class="badge badge-gray" title="Reg. & Distribution">Reg: ${m.byMilestone.RegistrationDistribution || 0}</span>
-                        <span class="badge badge-gray" title="Installation">Inst: ${m.byMilestone.Installation || 0}</span>
+                        <span class="badge badge-gray" title="CF Documentation">CF: ${m.byMilestone['CF(DOC)'].accompLhs}/${m.byMilestone['CF(DOC)'].targetLhs}</span>
+                        <span class="badge badge-gray" title="Land Survey">Srv: ${m.byMilestone.Survey.accompLhs}/${m.byMilestone.Survey.targetLhs}</span>
+                        <span class="badge badge-gray" title="Land Valuation">MOV: ${m.byMilestone.MOV.accompLhs}/${m.byMilestone.MOV.targetLhs}</span>
+                        <span class="badge badge-gray" title="Reg. & Distribution">Reg: ${m.byMilestone.RegistrationDistribution.accompLhs}/${m.byMilestone.RegistrationDistribution.targetLhs}</span>
+                        <span class="badge badge-gray" title="Installation">Inst: ${m.byMilestone.Installation.accompLhs}/${m.byMilestone.Installation.targetLhs}</span>
                       </td>`
             : ''}
                     <td class="right">
                       <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;">
                         <div style="width:64px;height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden;">
-                          <div style="width:${Math.min(100, Number(sharePct))}%;height:100%;background:var(--dar-green, #0f4d2a);"></div>
+                          <div style="width:${Math.min(100, Number(ratePct))}%;height:100%;background:var(--dar-green, #0f4d2a);"></div>
                         </div>
-                        <span class="mono" style="font-size:11px;font-weight:700;">${sharePct}%</span>
+                        <span class="mono" style="font-size:11px;font-weight:700;">${ratePct}%</span>
                       </div>
                     </td>
                   </tr>
@@ -7454,9 +7598,6 @@ export function renderDashboardView(ctx) {
 
   const activeMapCode = ctx.dashboardMapProvince || 'ALL';
   const dashRightTab = ctx.dashboardRightPanelTab || 'map';
-  const isLocalhost = typeof ctx.isLocalhost === 'boolean'
-    ? ctx.isLocalhost
-    : (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || ''));
   const marpoRankMilestone = ctx.marpoRankMilestone || 'ALL';
   const marpoRankSort = ctx.marpoRankSort || 'area';
 
@@ -7662,17 +7803,15 @@ export function renderDashboardView(ctx) {
       provRows: provBreakdownRows
     })}
     </div>
-    ${isLocalhost
-      ? `<div id="dash-marpo-ranking-container">
-          ${renderMarpoMilestoneRankingSectionHtml({
-        state,
-        schemas,
-        selectedCode: activeMapCode,
-        selectedMilestone: marpoRankMilestone,
-        sortBy: marpoRankSort
-      })}
-        </div>`
-      : ''}
+    <div id="dash-marpo-ranking-container">
+      ${renderMarpoMilestoneRankingSectionHtml({
+      state,
+      schemas,
+      selectedCode: activeMapCode,
+      selectedMilestone: marpoRankMilestone,
+      sortBy: marpoRankSort
+    })}
+    </div>
   `;
 }
 

@@ -6853,48 +6853,61 @@ test('Test 66: MARPO Concerned (First Name, Middle Name, Last Name) added to Dat
   }
 });
 
-test('Test 67: Localhost-only Dashboard Ranking per MARPO per Milestone', async () => {
-  const { renderDashboardView, renderMarpoMilestoneRankingSectionHtml } = await import('../../public/views.js');
+test('Test 67: Dashboard & Target Summary Ranking per MARPO per Milestone with Top 5 Ribbon', async () => {
+  const { renderDashboardView, renderTargetSummaryView, renderMarpoMilestoneRankingSectionHtml } = await import('../../public/views.js');
   const dir = makeTempDir();
   try {
     const store = new ConsolidatedStore(dir);
     store.state.optool.Database = [
-      { lhid: '801000001', province: 'Leyte', totalArea: 10.5, carpable: 10.5, ladStatus: 'LAD Balance', marpoConcerned: 'Ana Maria Santos' },
-      { lhid: '801000002', province: 'Leyte', totalArea: 4.25, carpable: 4.25, ladStatus: 'LAD Balance', marpoConcerned: 'Pedro Jose Reyes' },
-      { lhid: '801000003', province: 'Samar', totalArea: 8.0, carpable: 8.0, ladStatus: 'LAD Balance', marpoConcerned: 'Pedro Jose Reyes' }
+      { lhid: '801000001', province: 'Leyte', totalArea: 10.5, carpable: 10.5, ladStatus: 'LAD Balance', milestoneTarget: 'CF(DOC)', marpoConcerned: 'Ana Maria Santos' },
+      { lhid: '801000002', province: 'Leyte', totalArea: 4.25, carpable: 4.25, ladStatus: 'LAD Balance', milestoneTarget: 'CF(DOC)', marpoConcerned: 'Pedro Jose Reyes' },
+      { lhid: '801000003', province: 'Samar', totalArea: 8.0, carpable: 8.0, ladStatus: 'LAD Balance', milestoneTarget: 'Survey', marpoConcerned: 'Pedro Jose Reyes' },
+      { lhid: '801000004', province: 'Leyte', totalArea: 5.0, carpable: 5.0, ladStatus: 'LAD Balance', milestoneTarget: 'CF(DOC)', marpoConcerned: 'Ana Maria Santos' }
     ];
     store.state.optool['CF(DOC)'] = [
-      { lhid: '801000001', dateFiConducted: '2026-06-01' },
-      { lhid: '801000002', dateFiConducted: '2026-06-02' }
+      { lhid: '801000001', dateFiConducted: '2026-06-01', reportedMonth: 'June 2026' },
+      { lhid: '801000002', dateFiConducted: '2026-06-02', reportedMonth: 'June 2026' }
     ];
     store.state.optool.Survey = [
-      { lhid: '801000003', dateRss: '2026-06-03' }
+      { lhid: '801000003', dateRss: '2026-06-03', reportedMonth: 'June 2026' }
     ];
 
     const schemas = { optoolTabs: OPTOOL_SHEET_SCHEMAS, optoolPreviewCols: OPTOOL_PREVIEW_COLUMNS, registry: REGIONAL_REGISTRY };
 
-    // 1. Shown on localhost
-    const localDashHtml = renderDashboardView({
+    // 1. Dashboard renders MARPO ranking + Top 5 ribbon with Target & Accomplishment in all environments
+    const dashHtml = renderDashboardView({
       state: store.state,
       analytics: { kpis: {}, provincialBreakdown: [] },
       schemas,
-      isLocalhost: true,
       marpoRankMilestone: 'ALL'
     });
-    assert.ok(localDashHtml.includes('id="dash-marpo-ranking-panel"'), 'Dashboard includes MARPO ranking panel on localhost');
-    assert.ok(localDashHtml.includes('id="marpo-top5-ribbon"'), 'Dashboard MARPO ranking includes Top 5 MARPOs ribbon');
-    assert.ok(localDashHtml.includes('Top 5 MARPOs'), 'Top 5 MARPOs ribbon label shown');
-    assert.ok(localDashHtml.includes('Localhost Only'), 'Localhost Only badge shown');
-    assert.ok(localDashHtml.indexOf('Pedro Jose Reyes') < localDashHtml.indexOf('Ana Maria Santos'), 'Pedro (12.25 HAS across CF+Survey) ranks #1 ahead of Ana (10.50 HAS)');
+    assert.ok(dashHtml.includes('id="dash-marpo-ranking-panel"'), 'Dashboard includes MARPO ranking panel');
+    assert.ok(dashHtml.includes('id="marpo-top5-ribbon"'), 'Dashboard MARPO ranking includes Top 5 MARPOs ribbon');
+    assert.ok(dashHtml.includes('Top 5 MARPOs'), 'Top 5 MARPOs ribbon label shown');
+    assert.ok(dashHtml.includes('Target (LHs / HAS)') && dashHtml.includes('Accomplishment (LHs / HAS)'), 'Ranking table shows Target and Accomplishment columns');
+    assert.ok(dashHtml.indexOf('Pedro Jose Reyes') < dashHtml.indexOf('Ana Maria Santos'), 'Pedro (12.25 HAS accomplished) ranks #1 ahead of Ana (10.50 HAS accomplished, 15.50 HAS target)');
 
-    // 2. Hidden when not localhost
-    const prodDashHtml = renderDashboardView({
+    // 2. Target Summary also renders MARPO ranking + Top 5 ribbon and auto-filters with Physical Accomplishment & Graph clicks
+    const targetSummaryHtml = renderTargetSummaryView({
       state: store.state,
       analytics: { kpis: {}, provincialBreakdown: [] },
       schemas,
-      isLocalhost: false
+      filters: { province: 'ALL' },
+      marpoRankMilestone: 'ALL'
     });
-    assert.strictEqual(prodDashHtml.includes('id="dash-marpo-ranking-panel"'), false, 'Dashboard hides MARPO ranking panel outside localhost');
+    assert.ok(targetSummaryHtml.includes('id="target-summary-marpo-ranking-container"'), 'Target Summary includes MARPO ranking container');
+    assert.ok(targetSummaryHtml.includes('id="dash-marpo-ranking-panel"'), 'Target Summary includes MARPO ranking panel');
+    assert.ok(targetSummaryHtml.includes('id="marpo-top5-ribbon"'), 'Target Summary includes Top 5 MARPOs ribbon');
+
+    const filteredTargetSummaryHtml = renderTargetSummaryView({
+      state: store.state,
+      analytics: { kpis: {}, provincialBreakdown: [] },
+      schemas,
+      filters: { province: 'SAM', milestoneYear: 'ALL' },
+      execMilestoneFilter: 'land_survey'
+    });
+    assert.ok(filteredTargetSummaryHtml.includes('Land Survey • SAM'), 'Target Summary MARPO ranking auto-filters to clicked milestone (land_survey) and Physical Accomplishment province (SAM)');
+    assert.ok(filteredTargetSummaryHtml.includes('Pedro Jose Reyes') && !filteredTargetSummaryHtml.includes('Ana Maria Santos'), 'Only Samar Land Survey MARPO appears when filtered');
 
     // 3. Per-milestone filter (CF(DOC) only -> Ana 10.50 HAS ranks #1 ahead of Pedro 4.25 HAS)
     const cfRankHtml = renderMarpoMilestoneRankingSectionHtml({

@@ -12,6 +12,7 @@ import {
   renderMarpoMilestoneRankingSectionHtml,
   getEncodedMarpoNames,
   getOrderedOptoolModalCols,
+  mapTargetSummaryMilestoneToMarpoKey,
   renderMilestonesView,
   renderOptoolView,
   renderOptoolPartial,
@@ -3364,6 +3365,7 @@ function bindDashboardViewEvents(container) {
 
   const handleMilestoneTableFilter = (val) => {
     appState.nepMilestoneTableFilter = val;
+    appState.marpoRankMilestone = mapTargetSummaryMilestoneToMarpoKey(val);
     renderActiveView();
   };
   container.querySelector('#nep-milestone-table-filter')?.addEventListener('change', (e) => {
@@ -3504,6 +3506,7 @@ function bindDashboardViewEvents(container) {
         appState.filters.milestoneYear = 'ALL';
       }
       appState.nepMilestoneTableFilter = 'ALL';
+      appState.marpoRankMilestone = 'ALL';
       const provSelect = container.querySelector('#nep-province-filter');
       if (provSelect) provSelect.value = 'ALL';
       const msSelect = container.querySelector('#nep-milestone-table-filter');
@@ -3553,6 +3556,7 @@ function bindDashboardViewEvents(container) {
       e.stopPropagation();
       const key = el.dataset.execMilestone;
       appState.execMilestoneFilter = (appState.execMilestoneFilter === key) ? 'ALL' : key;
+      appState.marpoRankMilestone = mapTargetSummaryMilestoneToMarpoKey(appState.execMilestoneFilter);
       renderActiveView();
     });
   });
@@ -3569,6 +3573,7 @@ function bindDashboardViewEvents(container) {
   container.querySelector('[data-exec-clear-milestone]')?.addEventListener('click', (e) => {
     e.stopPropagation();
     appState.execMilestoneFilter = 'ALL';
+    appState.marpoRankMilestone = 'ALL';
     renderActiveView();
   });
 
@@ -3582,6 +3587,7 @@ function bindDashboardViewEvents(container) {
     e.stopPropagation();
     appState.execMilestoneFilter = 'ALL';
     appState.execProvinceFilter = 'ALL';
+    appState.marpoRankMilestone = 'ALL';
     renderActiveView();
   });
 
