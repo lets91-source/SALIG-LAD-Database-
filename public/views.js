@@ -2837,7 +2837,7 @@ export function getWhereaboutsColumnFilterValues(ctx, viewKey, colKey) {
     const landOwner = db.landOwner || row.landOwner || (row.loLastName ? `${row.loLastName}, ${row.loFirstName || ''}` : '') || row.arbName || '—';
     const lotNum = db.lotNumber || row.lotNumber || row.lotNo || '—';
     const subLotNum = db.subLotNumber || row.subLotNumber || '—';
-    const marpoConcerned = db.marpoConcerned || row.marpoConcerned || '—';
+    const marpoConcerned = row.marpoConcerned || db.marpoConcerned || '—';
 
     const datesMap = {};
     let populatedDatesCount = 0;
@@ -3128,7 +3128,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
     const landOwner = db.landOwner || row.landOwner || (row.loLastName ? `${row.loLastName}, ${row.loFirstName || ''}` : '') || row.arbName || '—';
     const lotNum = db.lotNumber || row.lotNumber || row.lotNo || '—';
     const subLotNum = db.subLotNumber || row.subLotNumber || '—';
-    const marpoConcerned = db.marpoConcerned || row.marpoConcerned || '—';
+    const marpoConcerned = row.marpoConcerned || db.marpoConcerned || '—';
 
     // Dates map
     const datesMap = {};
@@ -6902,6 +6902,45 @@ export function renderEasternVisayasMapPanelHtml({ provRows = [], provTotals = {
   `;
 }
 
+export function getOrderedOptoolModalCols(tabName, schemaCols = []) {
+  if (!Array.isArray(schemaCols)) return [];
+  const marpoCol = schemaCols.find((c) => c && c.key === 'marpoConcerned');
+  if (!marpoCol || tabName === 'Database') return schemaCols;
+  const without = schemaCols.filter((c) => c && c.key !== 'marpoConcerned');
+  let insertBeforeKey = null;
+  if (tabName === 'CF(DOC)') insertBeforeKey = 'dateFiConducted';
+  else if (tabName === 'Survey') insertBeforeKey = 'kindOfSurvey';
+  else if (tabName === 'MOV') insertBeforeKey = 'ppuDate';
+  else if (tabName === 'RegistrationDistribution') insertBeforeKey = 'arbName';
+  else if (tabName === 'Installation') insertBeforeKey = 'lhid';
+  const targetIdx = insertBeforeKey ? without.findIndex((c) => c.key === insertBeforeKey) : -1;
+  if (targetIdx < 0) return [marpoCol, ...without];
+  const positionedMarpo = { ...marpoCol, group: without[targetIdx].group || marpoCol.group };
+  return [...without.slice(0, targetIdx), positionedMarpo, ...without.slice(targetIdx)];
+}
+
+export function getEncodedMarpoNames(state) {
+  const optool = state?.optool || {};
+  const allRows = [
+    ...(optool.Database || []),
+    ...(state?.allDatabase || []),
+    ...(optool['CF(DOC)'] || []),
+    ...(optool.Survey || []),
+    ...(optool.MOV || []),
+    ...(optool.RegistrationDistribution || []),
+    ...(optool.Installation || []),
+    ...(optool.Leasehold || [])
+  ];
+  const seen = new Map();
+  for (const r of allRows) {
+    const raw = String(r?.marpoConcerned || '').trim().replace(/\s+/g, ' ');
+    if (!raw || raw === '—' || raw === '-') continue;
+    const norm = raw.toLowerCase();
+    if (!seen.has(norm)) seen.set(norm, raw);
+  }
+  return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
 export function renderMarpoMilestoneRankingSectionHtml({
   state,
   schemas,
@@ -6976,7 +7015,7 @@ export function renderMarpoMilestoneRankingSectionHtml({
       const prov = getProvName(r, db);
       if (!matchesProv(prov)) continue;
       const area = getArea(r, db);
-      const rawMarpo = String(db.marpoConcerned || r.marpoConcerned || '').trim();
+      const rawMarpo = String(r.marpoConcerned || db.marpoConcerned || '').trim();
       if (!rawMarpo || rawMarpo === '—' || rawMarpo === '-') {
         unassignedLhs += 1;
         unassignedArea += area;
@@ -7046,6 +7085,36 @@ export function renderMarpoMilestoneRankingSectionHtml({
           >Sort: ${sortBy === 'area' ? 'Area (HAS)' : 'LHs Count'}</button>
         </div>
       </div>
+      ${ranked.length > 0
+      ? `<div id="marpo-top5-ribbon" style="padding:12px 16px;background:linear-gradient(90deg, #0a361d 0%, #14532d 55%, #0f4d2a 100%);border-bottom:2px solid #f59e0b;color:#ffffff;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#111827;font-size:11.5px;font-weight:800;padding:3px 12px;border-radius:999px;letter-spacing:0.4px;text-transform:uppercase;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
+              🎀 Top 5 MARPOs — ${esc(activeLabel)}
+            </span>
+            <span style="font-size:11.5px;color:#d1fae5;">Ranked by ${sortBy === 'area' ? 'Area (HAS)' : 'LHs Count'}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">
+            ${ranked.slice(0, 5).map((m, idx) => {
+              const rank = idx + 1;
+              const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '⭐';
+              const accent = rank === 1 ? '#fbbf24' : rank === 2 ? '#e5e7eb' : rank === 3 ? '#fdba74' : '#86efac';
+              return `
+                <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);border-top:3px solid ${accent};border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span style="font-size:12px;font-weight:800;color:${accent};">${medal} TOP #${rank}</span>
+                    <span style="font-size:10.5px;background:rgba(255,255,255,0.15);padding:1px 6px;border-radius:4px;color:#ecfdf5;">${esc(m.province)}</span>
+                  </div>
+                  <div style="font-size:12.5px;font-weight:700;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(m.name)}">${esc(m.name)}</div>
+                  <div style="font-size:11px;color:#d1fae5;display:flex;justify-content:space-between;">
+                    <span><strong>${m.lhs.toLocaleString()}</strong> LHs</span>
+                    <span class="mono"><strong>${fmtArea(m.area)}</strong> HAS</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>`
+      : ''}
       <div class="table-wrap">
         <table class="prov-breakdown-table" id="marpo-ranking-table">
           <thead>
@@ -7891,8 +7960,7 @@ export const LINKED_DB_PROFILE_FIELDS = [
   { key: 'lotNumber', label: 'LotNumber', type: 'text' },
   { key: 'subLotNumber', label: 'SubLotNumber', type: 'text' },
   { key: 'totalArea', label: 'Total Area (HAS)', type: 'decimal', isArea: true },
-  { key: 'carpable', label: 'CARPable', type: 'decimal', isArea: true },
-  { key: 'marpoConcerned', label: 'MARPO Concerned', type: 'text' }
+  { key: 'carpable', label: 'CARPable', type: 'decimal', isArea: true }
 ];
 
 const LINKED_DB_TABLE_TABS = new Set(['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution']);
@@ -7925,7 +7993,8 @@ export const DEFAULT_OPTOOL_CF_SCHEMA = [
   { key: 'reportedMonth', header: 'Reported Month', label: 'Reported Month', group: 'Dates & Reporting', type: 'select' },
   { key: 'surveyRequirement', header: 'LHs (Needing/Not Needing Survey)', label: 'LHs (Needing / Not Needing Survey)', group: 'Dates & Reporting', type: 'select', options: ['Needing Survey', 'Not Needing Survey'] },
   { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Dates & Reporting', type: 'text' },
-  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Reporting', type: 'text' }
+  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Reporting', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Dates & Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export const DEFAULT_OPTOOL_SURVEY_SCHEMA = [
@@ -7972,7 +8041,8 @@ export const DEFAULT_OPTOOL_SURVEY_SCHEMA = [
   { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Reporting', type: 'text' },
   { key: 'currentStatus', header: 'Current Status', label: 'Current Status', group: 'Reporting', type: 'text' },
   { key: 'currentDate', header: 'Current Date', label: 'Current Date', group: 'Reporting', type: 'date' },
-  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' }
+  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export const DEFAULT_OPTOOL_MOV_SCHEMA = [
@@ -7991,7 +8061,8 @@ export const DEFAULT_OPTOOL_MOV_SCHEMA = [
   { key: 'target', header: 'TARGET\n (Current/ Previous)', label: 'Target (Current / Previous)', group: 'Reporting', type: 'select', options: ['Current', 'Previous Year'] },
   { key: 'reportedMonth', header: 'Reported Month', label: 'Reported Month', group: 'Reporting', type: 'select' },
   { key: 'pdfFile', header: 'MOV Scanned File', label: 'Upload MOV Scanned File', group: 'Reporting', type: 'pdfFile' },
-  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' }
+  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export const DEFAULT_OPTOOL_REGDIST_SCHEMA = [
@@ -8025,7 +8096,8 @@ export const DEFAULT_OPTOOL_REGDIST_SCHEMA = [
   { key: 'monthReported', header: 'MONTH REPORTED', label: 'Month Reported', group: 'Reporting', type: 'select' },
   { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Reporting', type: 'text' },
   { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Reporting', type: 'text' },
-  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' }
+  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export const DEFAULT_OPTOOL_INSTALLATION_SCHEMA = [
@@ -8060,7 +8132,8 @@ export const DEFAULT_OPTOOL_INSTALLATION_SCHEMA = [
   { key: 'target', header: 'TARGET YEAR\n (Current/ Previous)', label: 'Target Year', group: 'Dates & Accomplishment', type: 'select', options: ['Current', 'Previous Year'] },
   { key: 'monthReported', header: 'MONTH REPORTED', label: 'Month Reported', group: 'Dates & Accomplishment', type: 'select' },
   { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Dates & Accomplishment', type: 'text' },
-  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Accomplishment', type: 'text' }
+  { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Accomplishment', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Dates & Accomplishment', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export const DEFAULT_OPTOOL_SCHEMAS = {
@@ -8083,6 +8156,7 @@ export const DEFAULT_OPTOOL_CF_PREVIEW_KEYS = [
   'asp',
   'marpoCert',
   'carperLadForm42',
+  'marpoConcerned',
   'dateFiConducted',
   'datePreparedSigned',
   'target',
@@ -8114,6 +8188,7 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
   'CF(DOC)': DEFAULT_OPTOOL_CF_PREVIEW_KEYS,
   Survey: [
     'lhid',
+    'marpoConcerned',
     'kindOfSurvey',
     'dateRss',
     'fieldWorkStartDate',
@@ -8134,6 +8209,7 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
   ],
   MOV: [
     'lhid',
+    'marpoConcerned',
     'ppuDate',
     'ppuReviewResult',
     'dateReceivedDarpo',
@@ -8157,6 +8233,7 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
     'province',
     'municipality',
     'barangay',
+    'marpoConcerned',
     'arbName',
     'epOrCloaSerialNo',
     'areaHas',
@@ -8183,6 +8260,7 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
     'remarks'
   ],
   Installation: [
+    'marpoConcerned',
     'lhid',
     'province',
     'municipality',
@@ -8297,6 +8375,16 @@ export function getOptoolCellValue(row, col, dbByLhid) {
     const cleanKey = formatLhidDisplay(row?.lhid).toLowerCase();
     const dbRow = (cleanKey && dbByLhid ? dbByLhid.get(cleanKey) : null) || (rawKey && dbByLhid ? dbByLhid.get(rawKey) : null);
     return dbRow?.[col.dbKey] ?? '';
+  }
+  if (col?.key === 'marpoConcerned') {
+    const direct = row?.marpoConcerned;
+    if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
+      return direct;
+    }
+    const rawKey = String(row?.lhid || '').trim().toLowerCase();
+    const cleanKey = formatLhidDisplay(row?.lhid).toLowerCase();
+    const dbRow = (cleanKey && dbByLhid ? dbByLhid.get(cleanKey) : null) || (rawKey && dbByLhid ? dbByLhid.get(rawKey) : null);
+    return dbRow?.marpoConcerned ?? '';
   }
   if (col?.key === 'lhid') {
     return formatLhidDisplay(row?.[col.key]);
@@ -10520,7 +10608,7 @@ export function renderLeaseholdModalHtml(existingRow, rowIndex, ctx) {
     <div style="font-size:12.5px;">
       <!-- Section 1: Location & Jurisdiction -->
       <div class="form-section-title" style="margin-top:0;">1. Location &amp; Jurisdiction</div>
-      <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+      <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;">
         <div class="form-field">
           <label for="lh-reg">Region (REG)</label>
           <input type="text" id="lh-reg" name="reg" class="form-control" value="${esc(regVal)}" required />
@@ -10547,6 +10635,11 @@ export function renderLeaseholdModalHtml(existingRow, rowIndex, ctx) {
         <div class="form-field">
           <label for="lh-brgy">Barangay (BRGY)</label>
           <input type="text" id="lh-brgy" name="brgy" class="form-control" value="${esc(row.brgy || '')}" placeholder="Barangay name" />
+        </div>
+        <div class="form-field" style="grid-column:span 2;">
+          <label for="lh-marpoConcerned">MARPO Concerned (First Name, Middle Name, Last Name) <span style="color:red">*</span></label>
+          <input type="text" id="lh-marpoConcerned" name="marpoConcerned" class="form-control" value="${esc(row.marpoConcerned || '')}" placeholder="First Name, Middle Name, Last Name" list="lh-marpo-concerned-datalist" autocomplete="off" required />
+          <datalist id="lh-marpo-concerned-datalist">${(ctx.marpoSuggestions || []).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
         </div>
       </div>
 

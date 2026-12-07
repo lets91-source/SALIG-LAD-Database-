@@ -99,7 +99,7 @@ test('Schema & Region VIII Registry integrity', () => {
   const workCol = OPTOOL_SHEET_SCHEMAS.Database.find((c) => c.key === 'workability');
   assert.equal(workCol?.type, 'select');
   assert.deepEqual(workCol?.options, ['Workable', 'For Replacement', 'Replacement']);
-  assert.equal(OPTOOL_SHEET_SCHEMAS['CF(DOC)'].length, 21);
+  assert.equal(OPTOOL_SHEET_SCHEMAS['CF(DOC)'].length, 22);
   const cfSurveyReqCol = OPTOOL_SHEET_SCHEMAS['CF(DOC)'].find((c) => c.key === 'surveyRequirement');
   assert.equal(cfSurveyReqCol?.type, 'select');
   assert.deepEqual(cfSurveyReqCol?.options, ['Needing Survey', 'Not Needing Survey']);
@@ -107,8 +107,8 @@ test('Schema & Region VIII Registry integrity', () => {
   assert.equal(OPTOOL_SHEET_SCHEMAS['CF(DOC)'].some((c) => c.key === 'carperLadForm20'), false);
   assert.equal(OPTOOL_SHEET_SCHEMAS['CF(DOC)'].some((c) => c.key === 'carperLadNo49'), false);
   assert.equal(OPTOOL_SHEET_SCHEMAS['CF(DOC)'].some((c) => c.key === 'approvedSubdivisionPlan'), false);
-  assert.equal(OPTOOL_SHEET_SCHEMAS.Survey.length, 44);
-  assert.equal(OPTOOL_SHEET_SCHEMAS.MOV.length, 14);
+  assert.equal(OPTOOL_SHEET_SCHEMAS.Survey.length, 45);
+  assert.equal(OPTOOL_SHEET_SCHEMAS.MOV.length, 15);
   const movDateTransIdx = OPTOOL_SHEET_SCHEMAS.MOV.findIndex((c) => c.key === 'dateTransLbpAoc');
   const movLotIdx = OPTOOL_SHEET_SCHEMAS.MOV.findIndex((c) => c.key === 'lotNumber');
   const movSubLotIdx = OPTOOL_SHEET_SCHEMAS.MOV.findIndex((c) => c.key === 'subLotNumber');
@@ -133,7 +133,7 @@ test('Schema & Region VIII Registry integrity', () => {
   const ppuCol = OPTOOL_SHEET_SCHEMAS.MOV.find((c) => c.key === 'ppuReviewResult');
   assert.equal(ppuCol?.type, 'select');
   assert.deepEqual(ppuCol?.options, ['PASSED', 'FAILED']);
-  assert.equal(OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.length, 31);
+  assert.equal(OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.length, 32);
   const jfCol = OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.find((c) => c.key === 'dateDarpoGeneratedJf');
   assert.equal(jfCol?.type, 'date');
   assert.equal(jfCol?.group, 'Generation of Judicial');
@@ -170,15 +170,15 @@ test('Schema & Region VIII Registry integrity', () => {
     'Freeze/System Update',
     'COD'
   ]);
-  const regReporting = OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.slice(-9);
+  const regReporting = OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.slice(-10);
   assert.deepEqual(
     regReporting.map((c) => c.key),
-    ['noOfArbs', 'maleArbs', 'femaleArbs', 'noOfTitles', 'target', 'monthReported', 'remarks', 'pdfFile', 'targetYear']
+    ['noOfArbs', 'maleArbs', 'femaleArbs', 'noOfTitles', 'target', 'monthReported', 'remarks', 'pdfFile', 'targetYear', 'marpoConcerned']
   );
   assert.ok(regReporting.every((c) => c.group === 'Reporting'));
   assert.equal(OPTOOL_SHEET_SCHEMAS.RegistrationDistribution.some((c) => c.key === 'gender'), false);
-  assert.equal(OPTOOL_SHEET_SCHEMAS.Installation.length, 32);
-  const instReporting = OPTOOL_SHEET_SCHEMAS.Installation.slice(-4, -1);
+  assert.equal(OPTOOL_SHEET_SCHEMAS.Installation.length, 33);
+  const instReporting = OPTOOL_SHEET_SCHEMAS.Installation.slice(-5, -2);
   assert.deepEqual(
     instReporting.map((c) => c.key),
     ['target', 'monthReported', 'pdfFile']
@@ -189,8 +189,8 @@ test('Schema & Region VIII Registry integrity', () => {
   assert.deepEqual(instReporting[1].options, getReportedMonthOptions());
 
   const surveyCols = OPTOOL_SHEET_SCHEMAS.Survey;
-  const lastFourKeys = surveyCols.slice(-4).map((c) => c.key);
-  assert.deepEqual(lastFourKeys, ['pdfFile', 'currentStatus', 'currentDate', 'targetYear']);
+  const lastFiveKeys = surveyCols.slice(-5).map((c) => c.key);
+  assert.deepEqual(lastFiveKeys, ['pdfFile', 'currentStatus', 'currentDate', 'targetYear', 'marpoConcerned']);
   const curStatusCol = surveyCols.find((c) => c.key === 'currentStatus');
   assert.equal(curStatusCol?.group, 'Reporting');
   assert.equal(curStatusCol?.type, 'text');
@@ -669,14 +669,14 @@ test('OPTool table displays linked Database columns right after LHID for CF(DOC)
     ).map((m) => ({ span: Number(m[1]), label: m[2] }));
     assert.deepEqual(groupBands, [
       { span: 1, label: 'Identification' },
-      { span: 13, label: 'Database Parcel Details' },
+      { span: 12, label: 'Database Parcel Details' },
       { span: 6, label: 'DARPO Compliance' },
       { span: 18, label: 'DARRO Compliance' },
       { span: 1, label: 'DARPO Compliance' },
       { span: 7, label: 'DARRO Compliance' },
       { span: 1, label: 'DARPO Compliance' },
       { span: 3, label: 'DARRO Compliance' },
-      { span: 7, label: 'Reporting' }
+      { span: 8, label: 'Reporting' }
     ]);
     assert.ok(surveyAllHtml.includes('data-optool-select-key="kindOfSurvey"'));
     assert.ok(surveyAllHtml.includes('>By Admin</option>'));
@@ -4016,8 +4016,8 @@ test('Session Auto-Logout after 15 minutes of inactivity and warning countdown v
 });
 
 test('Leasehold 34-Field schema, encoding modal, provincial isolation & RBAC (users encode only, admin deletes)', async () => {
-  // 1. Validate Schema: Exactly 34 Columns matching user specification
-  assert.equal(LEASEHOLD_COLUMNS.length, 34, 'LEASEHOLD_COLUMNS must have exactly 34 columns');
+  // 1. Validate Schema: 34 core Leasehold columns + MARPO Concerned (35 total)
+  assert.equal(LEASEHOLD_COLUMNS.length, 35, 'LEASEHOLD_COLUMNS must have 35 columns (including MARPO Concerned)');
   const requiredHeaders = [
     'REG', 'PROVS', 'MUN', 'BRGY', 'LO SURNAME', 'LO FIRSTNAME', 'LO MI',
     'TITLE NO.', 'TAX DEC NO.', 'SURVEY NO.', 'LOT NO.', 'AREA PER TITLE (Has)',
@@ -4110,7 +4110,7 @@ test('Leasehold 34-Field schema, encoding modal, provincial isolation & RBAC (us
       headers: { Cookie: adminCookie }
     });
     const bootData = await bootRes.json();
-    assert.equal(bootData.schemas.leaseholdColumns.length, 34);
+    assert.equal(bootData.schemas.leaseholdColumns.length, 35);
     assert.ok(Array.isArray(bootData.state.leasehold));
 
     // Sign up a regular user for Eastern Samar and approve
@@ -4259,10 +4259,10 @@ test('Option A: Dedicated Leasehold tab across provincial Google Sheets & Region
   try {
     store.state.gasWebAppUrl = 'https://script.google.com/macros/s/AKfycb-TEST/exec';
 
-    // 1. Verify schema definition contains exact 34 columns
-    assert.equal(LEASEHOLD_COLUMNS.length, 34);
+    // 1. Verify schema definition contains 35 columns (34 core + MARPO Concerned)
+    assert.equal(LEASEHOLD_COLUMNS.length, 35);
     assert.ok(OPTOOL_SHEET_SCHEMAS.Leasehold, 'Leasehold is registered in OPTOOL_SHEET_SCHEMAS');
-    assert.equal(OPTOOL_SHEET_SCHEMAS.Leasehold.length, 34);
+    assert.equal(OPTOOL_SHEET_SCHEMAS.Leasehold.length, 35);
 
     // 2. Encode record via API and verify auto-push to GAS
     const postRes = await fetch(`${baseUrl}/api/leasehold`, {
@@ -6751,17 +6751,39 @@ test('Test 66: MARPO Concerned (First Name, Middle Name, Last Name) added to Dat
   assert.ok(OPTOOL_PREVIEW_COLUMNS.Database.includes('marpoConcerned'), 'marpoConcerned must be in OPTOOL_PREVIEW_COLUMNS.Database');
   assert.ok(DEFAULT_OPTOOL_PREVIEW_KEYS.Database.includes('marpoConcerned'), 'marpoConcerned must be in DEFAULT_OPTOOL_PREVIEW_KEYS.Database');
 
-  // 2. gas/Code.gs Database headers match OPTOOL_SHEET_SCHEMAS.Database exactly
+  // 2. gas/Code.gs headers match OPTOOL_SHEET_SCHEMAS across all 7 tabs (including MARPO Concerned)
   const gasCode = fs.readFileSync(path.resolve('gas/Code.gs'), 'utf8');
   const match = gasCode.match(/const OPTOOL_SCHEMA_HEADERS = (\{[\s\S]*?\n\});/);
   assert.ok(match, 'OPTOOL_SCHEMA_HEADERS missing from gas/Code.gs');
   const gasHeaders = new Function(`return (${match[1]});`)();
-  assert.deepEqual(gasHeaders.Database, dbCols.map((c) => c.header), 'gas/Code.gs Database headers must match OPTOOL_SHEET_SCHEMAS.Database');
+  for (const tab of ['Database', 'CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution', 'Installation', 'Leasehold']) {
+    const tabCols = OPTOOL_SHEET_SCHEMAS[tab];
+    const mCol = tabCols.find((c) => c.key === 'marpoConcerned');
+    assert.ok(mCol && mCol.header === 'MARPO Concerned' && mCol.required === true, `${tab} schema must include required editable marpoConcerned`);
+    assert.deepEqual(gasHeaders[tab], tabCols.map((c) => c.header), `gas/Code.gs ${tab} headers must match OPTOOL_SHEET_SCHEMAS.${tab}`);
+  }
 
-  // 3. LINKED_DB_PROFILE_FIELDS includes marpoConcerned
-  assert.ok(
-    LINKED_DB_PROFILE_FIELDS.some((f) => f.key === 'marpoConcerned' && f.label === 'MARPO Concerned'),
-    'LINKED_DB_PROFILE_FIELDS must include marpoConcerned'
+  // 2b. Modal field positioning for MARPO Concerned across all milestones + Leasehold modal
+  const { getOrderedOptoolModalCols, renderLeaseholdModalHtml } = await import('../../public/views.js');
+  const assertBefore = (tab, beforeKey) => {
+    const ordered = getOrderedOptoolModalCols(tab, OPTOOL_SHEET_SCHEMAS[tab]).map((c) => c.key);
+    assert.strictEqual(ordered.indexOf('marpoConcerned'), ordered.indexOf(beforeKey) - 1, `${tab}: marpoConcerned must be before ${beforeKey}`);
+  };
+  assertBefore('CF(DOC)', 'dateFiConducted');
+  assertBefore('Survey', 'kindOfSurvey');
+  assertBefore('MOV', 'ppuDate');
+  assertBefore('RegistrationDistribution', 'arbName');
+  assertBefore('Installation', 'lhid');
+
+  const lhModalHtml = renderLeaseholdModalHtml({}, null, { schemas: { registry: REGIONAL_REGISTRY }, marpoSuggestions: ['Ana Santos'] });
+  assert.ok(lhModalHtml.includes('id="lh-marpoConcerned"') && lhModalHtml.includes('required'), 'Leasehold modal has required MARPO Concerned input');
+  assert.ok(lhModalHtml.indexOf('id="lh-marpoConcerned"') < lhModalHtml.indexOf('2. Landowner &amp; Landholding Details'), 'Leasehold MARPO Concerned appears before 2. Landowner & Landholding Details');
+
+  // 3. LINKED_DB_PROFILE_FIELDS does not duplicate marpoConcerned as read-only since every milestone has editable marpoConcerned
+  assert.strictEqual(
+    LINKED_DB_PROFILE_FIELDS.some((f) => f.key === 'marpoConcerned'),
+    false,
+    'LINKED_DB_PROFILE_FIELDS should not duplicate marpoConcerned'
   );
 
   // 4. All milestone OPTool views, Whereabouts views, and Support List modals show MARPO Concerned
@@ -6860,6 +6882,8 @@ test('Test 67: Localhost-only Dashboard Ranking per MARPO per Milestone', async 
       marpoRankMilestone: 'ALL'
     });
     assert.ok(localDashHtml.includes('id="dash-marpo-ranking-panel"'), 'Dashboard includes MARPO ranking panel on localhost');
+    assert.ok(localDashHtml.includes('id="marpo-top5-ribbon"'), 'Dashboard MARPO ranking includes Top 5 MARPOs ribbon');
+    assert.ok(localDashHtml.includes('Top 5 MARPOs'), 'Top 5 MARPOs ribbon label shown');
     assert.ok(localDashHtml.includes('Localhost Only'), 'Localhost Only badge shown');
     assert.ok(localDashHtml.indexOf('Pedro Jose Reyes') < localDashHtml.indexOf('Ana Maria Santos'), 'Pedro (12.25 HAS across CF+Survey) ranks #1 ahead of Ana (10.50 HAS)');
 
@@ -6881,6 +6905,12 @@ test('Test 67: Localhost-only Dashboard Ranking per MARPO per Milestone', async 
       sortBy: 'area'
     });
     assert.ok(cfRankHtml.indexOf('Ana Maria Santos') < cfRankHtml.indexOf('Pedro Jose Reyes'), 'In CF(DOC), Ana (10.50 HAS) ranks #1 ahead of Pedro (4.25 HAS)');
+
+    // 4. getEncodedMarpoNames deduplicates case-insensitively and sorts alphabetically for datalist suggestions
+    const { getEncodedMarpoNames } = await import('../../public/views.js');
+    store.state.optool.Database.push({ lhid: '801000004', marpoConcerned: '  ana   maria santos  ' });
+    const suggestions = getEncodedMarpoNames(store.state);
+    assert.deepEqual(suggestions, ['Ana Maria Santos', 'Pedro Jose Reyes']);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

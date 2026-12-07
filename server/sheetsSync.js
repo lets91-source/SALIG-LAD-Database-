@@ -136,8 +136,8 @@ function buildHeaderMapping(headerRowValues, schemaCols) {
       );
     }
 
-    // Positional fallback for standard Leasehold schema (34 columns: Col M = idx 13 (0-based 12), Col AF = idx 32 (0-based 31))
-    if (matchedIdx < 0 && schemaCols.length === 34) {
+    // Positional fallback for standard Leasehold schema (34+ columns: Col M = idx 13 (0-based 12), Col AF = idx 32 (0-based 31))
+    if (matchedIdx < 0 && schemaCols.length >= 34) {
       if (colIdx === 12 && !usedSchemaIndices.has(11) && schemaCols[11]?.key === 'areaPerTitle') {
         matchedIdx = 11;
       } else if (colIdx === 13 && !usedSchemaIndices.has(12) && schemaCols[12]?.key === 'areaTenanted') {

@@ -370,7 +370,8 @@ export const LEASEHOLD_COLUMNS = [
   { key: 'leaseInPesos', header: 'LEASE IN PESOS', label: 'Lease in Pesos', group: 'Crops & Tenurial Terms', type: 'decimal' },
   { key: 'targetYear', header: 'TARGET YEAR', label: 'Target Year', group: 'Contract Registration & Reporting', type: 'text' },
   { key: 'reportMonth', header: 'Report Month (Words)', label: 'Report Month (Words)', group: 'Contract Registration & Reporting', type: 'select', options: MONTH_NAMES_LIST },
-  { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Contract Registration & Reporting', type: 'text' }
+  { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Contract Registration & Reporting', type: 'text' },
+  { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Contract Registration & Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
 ];
 
 export function normalizeLeaseholdRow(raw = {}) {
@@ -508,7 +509,7 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'workability', header: 'Workability', label: 'Workability', group: 'Status & Pipeline', type: 'select', options: WORKABILITY_OPTIONS },
     { key: 'milestoneTarget', header: 'Milestone Target', label: 'Milestone Target', group: 'Status & Pipeline', type: 'select', options: MILESTONE_TARGET_TABS },
     { key: 'year', header: 'Year', label: 'Year', group: 'Status & Pipeline', type: 'text' },
-    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Status & Pipeline', type: 'text', placeholder: 'First Name, Middle Name, Last Name' }
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Status & Pipeline', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   'CF(DOC)': [
     { key: 'lhid', header: 'LHID', label: 'LHID', group: 'Identification', type: 'text' },
@@ -531,7 +532,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'reportedMonth', header: 'Reported Month', label: 'Reported Month', group: 'Dates & Reporting', type: 'select', options: getReportedMonthOptions() },
     { key: 'surveyRequirement', header: 'LHs (Needing/Not Needing Survey)', label: 'LHs (Needing / Not Needing Survey)', group: 'Dates & Reporting', type: 'select', options: ['Needing Survey', 'Not Needing Survey'] },
     { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Dates & Reporting', type: 'text' },
-    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Reporting', type: 'text' }
+    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Reporting', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Dates & Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   Survey: [
     { key: 'lhid', header: 'LHID', label: 'LHID', group: 'Identification', type: 'text' },
@@ -584,7 +586,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Reporting', type: 'text' },
     { key: 'currentStatus', header: 'Current Status', label: 'Current Status', group: 'Reporting', type: 'text' },
     { key: 'currentDate', header: 'Current Date', label: 'Current Date', group: 'Reporting', type: 'date' },
-    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' }
+    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   MOV: [
     { key: 'lhid', header: 'LHID', label: 'LHID', group: 'Valuation & PPU', type: 'text' },
@@ -607,7 +610,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'target', header: 'TARGET\n (Current/ Previous)', label: 'Target (Current / Previous)', group: 'Reporting', type: 'select', options: TARGET_PERIOD_OPTIONS },
     { key: 'reportedMonth', header: 'Reported Month', label: 'Reported Month', group: 'Reporting', type: 'select', options: getReportedMonthOptions() },
     { key: 'pdfFile', header: 'MOV Scanned File', label: 'Upload MOV Scanned File', group: 'Reporting', type: 'pdfFile' },
-    { key: 'targetYear', header: 'Year Target', label: 'Year Target', group: 'Reporting', type: 'text' }
+    { key: 'targetYear', header: 'Year Target', label: 'Year Target', group: 'Reporting', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   RegistrationDistribution: [
     { key: 'lhid', header: 'LHID/ Sequence No.', label: 'LHID / Sequence No.', group: 'Identification', type: 'text' },
@@ -640,7 +644,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'monthReported', header: 'MONTH REPORTED', label: 'Month Reported', group: 'Reporting', type: 'select', options: getReportedMonthOptions() },
     { key: 'remarks', header: 'REMARKS', label: 'Remarks', group: 'Reporting', type: 'text' },
     { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Reporting', type: 'text' },
-    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' }
+    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Reporting', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Reporting', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   Installation: [
     { key: 'lhid', header: 'LHID \n (From OPTool, \n if New Land)', label: 'LHID (From OPTool)', group: 'Location & Cross-Ref', type: 'text' },
@@ -674,7 +679,8 @@ export const OPTOOL_SHEET_SCHEMAS = {
     { key: 'target', header: 'TARGET YEAR\n (Current/ Previous)', label: 'Target Year', group: 'Dates & Accomplishment', type: 'select', options: TARGET_PERIOD_OPTIONS },
     { key: 'monthReported', header: 'MONTH REPORTED', label: 'Month Reported', group: 'Dates & Accomplishment', type: 'select', options: getReportedMonthOptions() },
     { key: 'pdfFile', header: 'PDF File', label: 'PDF File Link', group: 'Dates & Accomplishment', type: 'text' },
-    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Accomplishment', type: 'text' }
+    { key: 'targetYear', header: 'Target Year', label: 'Target Year', group: 'Dates & Accomplishment', type: 'text' },
+    { key: 'marpoConcerned', header: 'MARPO Concerned', label: 'MARPO Concerned (First Name, Middle Name, Last Name)', group: 'Dates & Accomplishment', type: 'text', placeholder: 'First Name, Middle Name, Last Name', required: true }
   ],
   Leasehold: LEASEHOLD_COLUMNS
 };
@@ -710,6 +716,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
     'asp',
     'marpoCert',
     'carperLadForm42',
+    'marpoConcerned',
     'dateFiConducted',
     'datePreparedSigned',
     'target',
@@ -720,6 +727,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
   ],
   Survey: [
     'lhid',
+    'marpoConcerned',
     'kindOfSurvey',
     'dateRss',
     'fieldWorkStartDate',
@@ -740,6 +748,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
   ],
   MOV: [
     'lhid',
+    'marpoConcerned',
     'ppuDate',
     'ppuReviewResult',
     'dateReceivedDarpo',
@@ -761,6 +770,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
     'province',
     'municipality',
     'barangay',
+    'marpoConcerned',
     'arbName',
     'epOrCloaSerialNo',
     'areaHas',
@@ -787,6 +797,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
     'remarks'
   ],
   Installation: [
+    'marpoConcerned',
     'lhid',
     'province',
     'municipality',

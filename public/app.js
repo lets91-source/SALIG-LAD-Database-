@@ -10,6 +10,8 @@ import {
   computeMilestoneWhereaboutsBreakdown,
   renderMilestoneWhereaboutsSectionHtml,
   renderMarpoMilestoneRankingSectionHtml,
+  getEncodedMarpoNames,
+  getOrderedOptoolModalCols,
   renderMilestonesView,
   renderOptoolView,
   renderOptoolPartial,
@@ -2639,7 +2641,7 @@ function openOptoolModal(tabName, existingRow, rowIndex) {
       }
     }
   }
-  const schemaCols = appState.schemas.optoolTabs[tabName] || [];
+  const schemaCols = getOrderedOptoolModalCols(tabName, appState.schemas.optoolTabs[tabName] || []);
   const isEdit = existingRow !== null;
   const supportsAutoTarget = ['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution', 'Installation'].includes(tabName);
   const supportsAutoReportedMonth = ['CF(DOC)', 'Survey', 'MOV', 'RegistrationDistribution', 'Installation'].includes(tabName);
@@ -2703,6 +2705,9 @@ function openOptoolModal(tabName, existingRow, rowIndex) {
       }
       if (supportsAutoTarget && c.key === 'target' && !hasExplicitTarget) {
         val = resolveTargetFromDatabaseRow(initialDbRow);
+      }
+      if (tabName !== 'Database' && c.key === 'marpoConcerned' && String(val).trim() === '' && initialDbRow?.marpoConcerned) {
+        val = initialDbRow.marpoConcerned;
       }
       if (tabName === 'RegistrationDistribution' && c.key === 'noOfArbs' && String(val).trim() === '') {
         val = resolveTotalArbsFromGenderCounts(existingRow?.maleArbs, existingRow?.femaleArbs);
@@ -2829,13 +2834,21 @@ function openOptoolModal(tabName, existingRow, rowIndex) {
       const inputType = c.type === 'decimal' ? 'number' : c.type === 'date' ? 'date' : 'text';
       const extraAttr = c.type === 'decimal' ? 'step="0.0001"' : '';
       const placeholderAttr = c.placeholder ? `placeholder="${esc(c.placeholder)}"` : '';
+      const isMarpoField = c.key === 'marpoConcerned';
+      const marpoListAttr = isMarpoField ? 'list="marpo-concerned-datalist" autocomplete="off"' : '';
+      const requiredAttr = c.required ? 'required' : '';
+      const requiredStar = c.required ? ' <span style="color:red">*</span>' : '';
+      const marpoDatalistHtml = isMarpoField
+        ? `<datalist id="marpo-concerned-datalist">${getEncodedMarpoNames(appState.state).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`
+        : '';
       return `
         ${groupHtml}
         <div class="${fieldClass}">
-          <label for="opt-${esc(c.key)}">${esc(c.label)}</label>
-          <input id="opt-${esc(c.key)}" name="${esc(c.key)}" type="${inputType}" ${extraAttr} ${placeholderAttr} class="form-control" value="${esc(
+          <label for="opt-${esc(c.key)}">${esc(c.label)}${requiredStar}</label>
+          <input id="opt-${esc(c.key)}" name="${esc(c.key)}" type="${inputType}" ${extraAttr} ${placeholderAttr} ${marpoListAttr} ${requiredAttr} class="form-control" value="${esc(
         val
       )}" />
+          ${marpoDatalistHtml}
         </div>${linkedAfterLhid}
       `;
     })
@@ -2882,6 +2895,10 @@ function openOptoolModal(tabName, existingRow, rowIndex) {
       }
       if (targetSelectEl && !targetManuallyEdited) {
         targetSelectEl.value = resolveTargetFromDatabaseRow(dbRow);
+      }
+      const marpoInput = document.getElementById('opt-marpoConcerned');
+      if (marpoInput && !marpoInput.value && dbRow?.marpoConcerned) {
+        marpoInput.value = dbRow.marpoConcerned;
       }
       const targetYearInput = document.getElementById('opt-targetYear');
       if (targetYearInput) {
@@ -3003,7 +3020,8 @@ function openLeaseholdModal(existingRow, rowIndex) {
   const ctx = {
     provinceScope: appState.provinceScope,
     currentUser: appState.currentUser,
-    schemas: appState.schemas
+    schemas: appState.schemas,
+    marpoSuggestions: getEncodedMarpoNames(appState.state)
   };
 
   showFormModal(`${isEdit ? 'Edit' : 'Encode'} Leasehold Record`, {
@@ -6271,7 +6289,7 @@ function exportWhereaboutsCsv(viewKey) {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
-      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
+      marpoConcerned: row.marpoConcerned || db.marpoConcerned || '—',
       totalArea: (totalAreaNum || carpableNum).toFixed(4),
       carpable: (carpableNum || totalAreaNum).toFixed(4),
       areaHas: (carpableNum || totalAreaNum).toFixed(4),
@@ -6413,7 +6431,7 @@ function getCfSupportRows(appState, tabName = 'CF(DOC)') {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
-      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
+      marpoConcerned: row.marpoConcerned || db.marpoConcerned || '—',
       totalArea: totalAreaNum || carpableNum,
       carpable: carpableNum || totalAreaNum,
       areaHas: carpableNum || totalAreaNum,
@@ -6580,7 +6598,7 @@ function getSurveySupportRows(appState) {
       barangay: brgyName,
       titleNumber: titleNum,
       landOwner: landOwner,
-      marpoConcerned: db.marpoConcerned || row.marpoConcerned || '—',
+      marpoConcerned: row.marpoConcerned || db.marpoConcerned || '—',
       totalArea: totalAreaNum || carpableNum,
       carpable: carpableNum || totalAreaNum,
       areaHas: carpableNum || totalAreaNum,

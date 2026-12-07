@@ -127,7 +127,7 @@ const OPTOOL_SCHEMA_HEADERS = {
     'DATE FI CONDUCTED', 'DATE PREPARED & SIGNED',
     'TARGET\n (Current/ Previous)', 'Reported Month',
     'LHs (Needing/Not Needing Survey)',
-    'REMARKS', 'Target Year'
+    'REMARKS', 'Target Year', 'MARPO Concerned'
   ],
   Survey: [
     'LHID', 'Kind of Survey', 'Date RSS', 'Field Work Start Date',
@@ -152,13 +152,13 @@ const OPTOOL_SCHEMA_HEADERS = {
     'DARRO Re-submitted survey to DENR-SMD\nDATE',
     'ASP Date', 'ASP No.', 'Received By',
     'TARGET\n (Current/ Previous)', 'Reported Month', 'PDF File',
-    'Current Status', 'Current Date', 'Target Year'
+    'Current Status', 'Current Date', 'Target Year', 'MARPO Concerned'
   ],
   MOV: [
     'LHID', 'PPU Date', 'PPU Review Result\n(PASSED/FAILED)',
     'Date Received at DARPO', 'Compensation Amount', 'Date of MOV',
     'Date Trans to LBP/AOC', 'Lot Number', 'Sub Lot Number', 'Area Acquisition',
-    'TARGET\n (Current/ Previous)', 'Reported Month', 'MOV Scanned File', 'Year Target'
+    'TARGET\n (Current/ Previous)', 'Reported Month', 'MOV Scanned File', 'Year Target', 'MARPO Concerned'
   ],
   RegistrationDistribution: [
     'LHID/ Sequence No.', 'Origin/\nSource:\n(New Land, REDOC & DNYD)',
@@ -173,7 +173,7 @@ const OPTOOL_SCHEMA_HEADERS = {
     'ROD TITLE NO.',
     'DATE REGISTERED', 'DATE RECEIVED AT ROD', 'DATE OF DISTRIBUTION (mm/dd/yyyy)',
     'Total Number of ARB', 'Male', 'Female', 'NO. OF TITLES',
-    'TARGET YEAR\n (Current/ Previous)', 'MONTH REPORTED', 'REMARKS', 'PDF File', 'Target Year'
+    'TARGET YEAR\n (Current/ Previous)', 'MONTH REPORTED', 'REMARKS', 'PDF File', 'Target Year', 'MARPO Concerned'
   ],
   Installation: [
     'LHID \n (From OPTool, \n if New Land)', 'REGION', 'PROVINCE',
@@ -184,7 +184,7 @@ const OPTOOL_SCHEMA_HEADERS = {
     'AREA\n (HAs) 2', 'DATE REGISTERED', 'DATE DISTRIBUTED',
     'DATE OF INSTALLATION (mm/dd/yyyy)', 'REMARKS (Installed - Yes/No)',
     'No. OF ARBs', 'No. OF TITLES', 'REMARKS', 'YEAR ACCOMP',
-    'TARGET YEAR\n (Current/ Previous)', 'MONTH REPORTED', 'PDF File', 'Target Year'
+    'TARGET YEAR\n (Current/ Previous)', 'MONTH REPORTED', 'PDF File', 'Target Year', 'MARPO Concerned'
   ],
   Leasehold: [
     'REG',
@@ -220,7 +220,8 @@ const OPTOOL_SCHEMA_HEADERS = {
     'LEASE IN PESOS',
     'TARGET YEAR',
     'Report Month (Words)',
-    'REMARKS'
+    'REMARKS',
+    'MARPO Concerned'
   ]
 };
 
