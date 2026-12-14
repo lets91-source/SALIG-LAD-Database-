@@ -7017,6 +7017,62 @@ test('Test 68: Account approval sends email notification to newly approved user 
   }
 });
 
+test('Test 69: Deleted approved accounts stay deleted on refresh even if sheet returns stale approved row or cold-start store has old row', async () => {
+  const dir = makeTempDir();
+  const store = new ConsolidatedStore(dir);
+  try {
+    const u1 = store.registerUser({
+      name: 'Stale Approved User',
+      email: 'stale.approved@dar8.gov.ph',
+      password: 'Password2026!',
+      province: 'Leyte',
+      contactNumber: '09171234567'
+    }, false);
+    store.updateUserStatus(u1.id, { status: 'approved' }, 'admin');
+    store.deleteUserAccount(u1.id, 'admin');
+
+    // 1. Stale Google Sheet row with status: 'approved' and a different/blank ID must NOT clear tombstone or resurrect
+    const mergeRes = store.mergeUsersFromSheet([
+      {
+        id: 'different-sheet-id',
+        name: 'Stale Approved User',
+        email: 'stale.approved@dar8.gov.ph',
+        province: 'Leyte',
+        status: 'approved',
+        role: 'user'
+      }
+    ]);
+    assert.strictEqual(mergeRes.added, 0, 'Deleted approved account must not resurrect from sheet');
+    assert.strictEqual(store.findUserByEmail('stale.approved@dar8.gov.ph'), null, 'Deleted user remains absent');
+
+    // 2. Cold-start store with an old non-admin user that was deleted from Google Sheets gets pruned when pruneMissing: true
+    const u2 = store.registerUser({
+      name: 'Old Seed User',
+      email: 'old.seed@dar8.gov.ph',
+      password: 'Password2026!',
+      province: 'Samar (Western Samar)',
+      contactNumber: '09179998888'
+    }, false);
+    store.findUserByEmail('old.seed@dar8.gov.ph').createdAt = new Date(Date.now() - 600000).toISOString();
+    store.updateUserStatus(u2.id, { status: 'approved' }, 'admin');
+
+    const pruneRes = store.mergeUsersFromSheet([
+      {
+        id: 'admin-default',
+        name: 'Region VIII Administrator',
+        email: DEFAULT_ADMIN_EMAIL,
+        province: 'Region VIII Hub',
+        status: 'approved',
+        role: 'admin'
+      }
+    ], { pruneMissing: true });
+    assert.strictEqual(pruneRes.pruned, 1, 'Account deleted from Google Sheet is pruned on hub sync');
+    assert.strictEqual(store.findUserByEmail('old.seed@dar8.gov.ph'), null, 'Pruned user is removed from store');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 
 
 

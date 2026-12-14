@@ -3697,12 +3697,16 @@ export class ConsolidatedStore {
    * Merge user account rows fetched from the Regional Hub Google Sheet (`User_Accounts`)
    * into `this.state.users`, preserving scrypt password hashes and newer timestamps.
    */
-  mergeUsersFromSheet(sheetUsers = []) {
+  mergeUsersFromSheet(sheetUsers = [], options = {}) {
     if (!Array.isArray(sheetUsers) || sheetUsers.length === 0) {
-      return { added: 0, updated: 0, total: this.state.users.length };
+      return { added: 0, updated: 0, pruned: 0, total: this.state.users.length };
     }
+    const pruneMissing = Boolean(options?.pruneMissing);
     let added = 0;
     let updated = 0;
+    let pruned = 0;
+    const sheetEmailSet = new Set();
+    const sheetIdSet = new Set();
 
     for (const raw of sheetUsers) {
       const cleanEmail = String(raw?.email || '').trim().toLowerCase();
@@ -3713,13 +3717,11 @@ export class ConsolidatedStore {
         continue;
       }
       if (cleanEmail && Array.isArray(this.state?.deletedUserEmails) && this.state.deletedUserEmails.includes(cleanEmail)) {
-        // If an approved account exists in Google Sheet with a non-deleted ID, clear the email tombstone
-        if (raw.status === 'approved') {
-          this.clearDeletedUserTombstone(cleanEmail);
-        } else {
-          continue;
-        }
+        // A deleted account email must never resurrect from sheet sync (only explicit re-registration clears it)
+        continue;
       }
+      if (cleanEmail) sheetEmailSet.add(cleanEmail);
+      if (cleanId) sheetIdSet.add(cleanId);
       const finalId = cleanId || `usr-${crypto.randomBytes(6).toString('hex')}`;
       const existing =
         (this.state.users || []).find((u) => u.id === finalId) ||
@@ -3771,10 +3773,26 @@ export class ConsolidatedStore {
       }
     }
 
-    if (added > 0 || updated > 0) {
+    if (pruneMissing && (sheetEmailSet.size > 0 || sheetIdSet.size > 0)) {
+      const nowMs = Date.now();
+      const beforeLen = this.state.users.length;
+      this.state.users = (this.state.users || []).filter((u) => {
+        if (!u) return false;
+        if (u.role === 'admin' && u.status === 'approved') return true;
+        const uEmail = String(u.email || '').trim().toLowerCase();
+        const uId = String(u.id || '').trim();
+        if ((uEmail && sheetEmailSet.has(uEmail)) || (uId && sheetIdSet.has(uId))) return true;
+        const createdMs = Date.parse(u.createdAt || '') || 0;
+        if (createdMs > 0 && (nowMs - createdMs) < 120000) return true;
+        return false;
+      });
+      pruned = beforeLen - this.state.users.length;
+    }
+
+    if (added > 0 || updated > 0 || pruned > 0) {
       this.save();
     }
-    return { added, updated, total: this.state.users.length };
+    return { added, updated, pruned, total: this.state.users.length };
   }
 
   /**

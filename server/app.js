@@ -517,7 +517,7 @@ async function pullUsersFromGasIfConfigured(store, pullUsersFn = pullUsersFromGa
   try {
     const res = await pullUsersFn(gasUrl);
     if (Array.isArray(res?.users)) {
-      const merged = store.mergeUsersFromSheet(res.users);
+      const merged = store.mergeUsersFromSheet(res.users, { pruneMissing: res.users.length > 0 });
       return { ok: true, ...merged };
     }
     return { ok: false, skipped: false };
