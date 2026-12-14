@@ -7049,16 +7049,16 @@ test('Test 69: Deleted approved accounts stay deleted on refresh even if sheet r
     assert.strictEqual(mergeRes.added, 0, 'Deleted approved account must not resurrect from sheet');
     assert.strictEqual(store.findUserByEmail('stale.approved@dar8.gov.ph'), null, 'Deleted user remains absent');
 
-    // 2. Cold-start store with an old non-admin user that was deleted from Google Sheets gets pruned when pruneMissing: true
+    // 2. Cold-start store with an old secondary admin user that was deleted from Google Sheets gets pruned when pruneMissing: true
     const u2 = store.registerUser({
-      name: 'Old Seed User',
+      name: 'Old Seed Admin',
       email: 'old.seed@dar8.gov.ph',
       password: 'Password2026!',
       province: 'Samar (Western Samar)',
       contactNumber: '09179998888'
     }, false);
     store.findUserByEmail('old.seed@dar8.gov.ph').createdAt = new Date(Date.now() - 600000).toISOString();
-    store.updateUserStatus(u2.id, { status: 'approved' }, 'admin');
+    store.updateUserStatus(u2.id, { status: 'approved', role: 'admin' }, 'admin');
 
     const pruneRes = store.mergeUsersFromSheet([
       {

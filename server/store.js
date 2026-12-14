@@ -3775,11 +3775,12 @@ export class ConsolidatedStore {
 
     if (pruneMissing && (sheetEmailSet.size > 0 || sheetIdSet.size > 0)) {
       const nowMs = Date.now();
+      const defaultAdminLower = String(DEFAULT_ADMIN_EMAIL || 'admin@dar8.gov.ph').trim().toLowerCase();
       const beforeLen = this.state.users.length;
       this.state.users = (this.state.users || []).filter((u) => {
         if (!u) return false;
-        if (u.role === 'admin' && u.status === 'approved') return true;
         const uEmail = String(u.email || '').trim().toLowerCase();
+        if (uEmail === defaultAdminLower) return true;
         const uId = String(u.id || '').trim();
         if ((uEmail && sheetEmailSet.has(uEmail)) || (uId && sheetIdSet.has(uId))) return true;
         const createdMs = Date.parse(u.createdAt || '') || 0;
