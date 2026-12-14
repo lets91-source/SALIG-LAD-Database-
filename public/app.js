@@ -5100,12 +5100,17 @@ function bindUsersViewEvents(container) {
         appState.pendingUserCount = res.pendingCount || 0;
         syncCurrentUserUi();
         renderActiveView();
+        const emailSuffix = action === 'approve' && res.approvalNotification?.sent
+          ? ` • Notification email sent to ${res.user.email}`
+          : '';
         toast(
           (action === 'approve'
             ? `Confirmed account for ${res.user.name}`
             : action === 'reject'
             ? `Declined account for ${res.user.name}`
-            : `Updated role for ${res.user.name} (${res.user.role})`) + formatGasPushSuffix(res)
+            : `Updated role for ${res.user.name} (${res.user.role})`) +
+            emailSuffix +
+            formatGasPushSuffix(res)
         );
       } catch (err) {
         toast(err.message, true);

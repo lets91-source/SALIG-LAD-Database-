@@ -6933,6 +6933,90 @@ test('Test 67: Dashboard & Target Summary Ranking per MARPO per Milestone with T
   }
 });
 
+test('Test 68: Account approval sends email notification to newly approved user and GAS handles sendApprovalEmail', async () => {
+  const dir = makeTempDir();
+  const sentApprovals = [];
+  let capturedOtp = '';
+  const store = new ConsolidatedStore(dir);
+  const { server } = createAppServer(store, {
+    requireAuth: true,
+    sendOtpEmail: async (payload) => {
+      capturedOtp = payload.otp;
+    },
+    sendApprovalEmail: async (payload) => {
+      sentApprovals.push(payload);
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: DEFAULT_ADMIN_EMAIL, password: DEFAULT_ADMIN_PASSWORD })
+    });
+    assert.strictEqual(adminLoginRes.status, 200);
+    const adminCookie = adminLoginRes.headers.get('set-cookie').split(';')[0];
+
+    const userEmail = 'pending.notify@dar8.gov.ph';
+    const otpRes = await fetch(`${baseUrl}/api/auth/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: userEmail, name: 'Notify User' })
+    });
+    assert.strictEqual(otpRes.status, 200);
+    const otpData = await otpRes.json();
+    const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Notify User',
+        email: userEmail,
+        province: 'Leyte',
+        contactNumber: '09171234567',
+        password: 'Password2026!',
+        otpCode: capturedOtp,
+        otpToken: otpData.otpToken
+      })
+    });
+    assert.strictEqual(signupRes.status, 201);
+    const signupData = await signupRes.json();
+    const pendingId = signupData.user.id;
+
+    // Admin approves pending user -> triggers approval email notification
+    const approveRes = await fetch(`${baseUrl}/api/auth/users/${encodeURIComponent(pendingId)}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ status: 'approved' })
+    });
+    assert.strictEqual(approveRes.status, 200);
+    const approveData = await approveRes.json();
+    assert.strictEqual(approveData.user.status, 'approved');
+    assert.strictEqual(approveData.approvalNotification?.sent, true);
+    assert.strictEqual(sentApprovals.length, 1);
+    assert.strictEqual(sentApprovals[0].email, userEmail);
+    assert.strictEqual(sentApprovals[0].province, 'Leyte');
+
+    // Subsequent role update on already-approved user does NOT re-send approval email
+    const roleRes = await fetch(`${baseUrl}/api/auth/users/${encodeURIComponent(pendingId)}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ role: 'admin' })
+    });
+    assert.strictEqual(roleRes.status, 200);
+    assert.strictEqual(sentApprovals.length, 1);
+
+    const gasCode = fs.readFileSync(path.resolve('gas/Code.gs'), 'utf8');
+    assert.ok(gasCode.includes("body.action === 'sendApprovalEmail'"), 'gas/Code.gs handles sendApprovalEmail');
+    assert.ok(gasCode.includes('function sendApprovalEmailRecord_'), 'gas/Code.gs defines sendApprovalEmailRecord_');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 
 
 

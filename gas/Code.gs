@@ -741,6 +741,12 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    if (body.action === 'sendApprovalEmail' && body.email) {
+      sendApprovalEmailRecord_(body);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, sent: true }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     if (body.action === 'upsertUserAccount' && body.user) {
       const savedUser = upsertUserAccountRecord_(body.user);
       return ContentService.createTextOutput(JSON.stringify({ ok: true, user: savedUser }))
@@ -2250,6 +2256,46 @@ function sendOtpEmailRecord_(payload) {
     '<span style="font-size:30px;font-weight:800;letter-spacing:0.3em;color:#0a361d;font-family:monospace;">' + otp + '</span>',
     '</div>',
     '<p style="color:#54655a;font-size:12.5px;">This code is valid for <strong>' + expires + ' minutes</strong>. After sign-up, your account will await Administrator confirmation.</p>',
+    '</div>'
+  ].join('');
+
+  MailApp.sendEmail({
+    to: recipient,
+    subject: subject,
+    body: plainBody,
+    htmlBody: htmlBody
+  });
+}
+
+function sendApprovalEmailRecord_(payload) {
+  const recipient = String(payload.email || '').trim();
+  const recipientName = String(payload.name || 'SALIG User').trim();
+  const province = String(payload.province || 'Region VIII').trim();
+  const role = String(payload.role || 'user').trim();
+  const approvedBy = String(payload.approvedBy || 'Administrator').trim();
+  if (!recipient) throw new Error('Recipient email is required.');
+
+  const subject = 'SALIG (LAD DATABASE) — Account Approved';
+  const plainBody = [
+    'Dear ' + recipientName + ',',
+    '',
+    'Your account for DAR Region VIII SALIG (LAD DATABASE) has been approved by ' + approvedBy + '.',
+    'Province: ' + province,
+    'Role: ' + role,
+    '',
+    'You may now sign in to the SALIG portal using your registered email and password.',
+    '',
+    'DAR Region VIII — Eastern Visayas'
+  ].join('\n');
+
+  const htmlBody = [
+    '<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #dce5df;border-radius:12px;">',
+    '<div style="font-size:12px;font-weight:700;color:#0f4c29;text-transform:uppercase;letter-spacing:0.06em;">Department of Agrarian Reform — Region VIII</div>',
+    '<h2 style="margin:6px 0 12px;color:#132018;">SALIG Account Approved</h2>',
+    '<p style="color:#374151;font-size:14px;">Hello <strong>' + recipientName.replace(/</g, '&lt;') + '</strong>,</p>',
+    '<p style="color:#374151;font-size:14px;">Your SALIG (LAD DATABASE) account for <strong>' + province.replace(/</g, '&lt;') + '</strong> (Role: <strong>' + role.replace(/</g, '&lt;') + '</strong>) has been confirmed by <strong>' + approvedBy.replace(/</g, '&lt;') + '</strong>.</p>',
+    '<div style="margin:18px 0;padding:14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;text-align:center;color:#0a361d;font-weight:700;">✔ Account Approved — You may now sign in.</div>',
+    '<p style="color:#54655a;font-size:12.5px;">DAR Region VIII — Eastern Visayas</p>',
     '</div>'
   ].join('');
 

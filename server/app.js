@@ -433,6 +433,84 @@ async function sendOtpEmailNotification(
   return { sent: false, channel: 'preview', previewOtp: otp, reason: errors.join('; ') };
 }
 
+/**
+ * Notify a user by email when an Administrator approves their SALIG account.
+ * Delivery never blocks account approval if mail providers are unavailable.
+ */
+async function sendAccountApprovalEmailNotification(
+  store,
+  { email, name, province, role, approvedBy },
+  { customSender, gasPushFn } = {}
+) {
+  const safeEmail = String(email || '').trim();
+  if (!safeEmail) return { sent: false, channel: 'none', reason: 'Missing recipient email.' };
+  const safeName = String(name || 'SALIG User').trim() || 'SALIG User';
+  const safeProvince = String(province || 'Region VIII').trim() || 'Region VIII';
+  const safeRole = String(role || 'user').trim() || 'user';
+  const safeApprovedBy = String(approvedBy || 'Administrator').trim() || 'Administrator';
+
+  if (typeof customSender === 'function') {
+    await customSender({ email: safeEmail, name: safeName, province: safeProvince, role: safeRole, approvedBy: safeApprovedBy });
+    return { sent: true, channel: 'custom' };
+  }
+
+  const errors = [];
+
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: process.env.SALIG_MAIL_FROM || 'SALIG Region VIII <onboarding@resend.dev>',
+          to: [safeEmail],
+          subject: 'SALIG (LAD DATABASE) — Account Approved',
+          text: `Hello ${safeName},\n\nYour DAR Region VIII SALIG (LAD DATABASE) account (${safeEmail}) for ${safeProvince} has been approved by ${safeApprovedBy}. You may now sign in to the portal.\n\nDAR Region VIII — Eastern Visayas`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #dce5df;border-radius:12px;"><div style="font-size:12px;font-weight:700;color:#0f4c29;text-transform:uppercase;">Department of Agrarian Reform — Region VIII</div><h2 style="margin:6px 0 12px;color:#132018;">SALIG Account Approved</h2><p>Hello <strong>${safeName.replace(/</g, '&lt;')}</strong>,</p><p>Your SALIG (LAD DATABASE) account for <strong>${safeProvince.replace(/</g, '&lt;')}</strong> (Role: <strong>${safeRole.replace(/</g, '&lt;')}</strong>) has been approved by <strong>${safeApprovedBy.replace(/</g, '&lt;')}</strong>.</p><div style="margin:18px 0;padding:14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;color:#0a361d;font-weight:700;">✔ Account Status: Approved — You may now sign in.</div><p style="font-size:12.5px;color:#54655a;">DAR Region VIII — Eastern Visayas</p></div>`
+        })
+      });
+      if (resp.ok) {
+        return { sent: true, channel: 'resend' };
+      }
+      errors.push(`Resend HTTP ${resp.status}`);
+    } catch (err) {
+      errors.push(`Resend: ${err.message}`);
+    }
+  }
+
+  if (store.state.gasWebAppUrl) {
+    try {
+      const pushPromise = gasPushFn(
+        store.state.gasWebAppUrl,
+        {
+          action: 'sendApprovalEmail',
+          email: safeEmail,
+          name: safeName,
+          province: safeProvince,
+          role: safeRole,
+          approvedBy: safeApprovedBy
+        },
+        10000
+      );
+      const gasRes = await Promise.race([
+        pushPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Approval email timed out after 10s')), 10000))
+      ]);
+      if (gasRes && gasRes.ok !== false && !String(gasRes.error || '').toLowerCase().includes('unsupported')) {
+        return { sent: true, channel: 'gas-mail' };
+      }
+      if (gasRes?.error) errors.push(`GAS: ${gasRes.error}`);
+    } catch (err) {
+      errors.push(`GAS: ${err.message}`);
+    }
+  }
+
+  return { sent: false, channel: 'none', reason: errors.join('; ') || 'no mail provider configured' };
+}
+
 async function pullUsersFromGasIfConfigured(store, pullUsersFn = pullUsersFromGasWebApp) {
   const gasUrl = String(store.state.gasWebAppUrl || '').trim();
   if (!gasUrl) return { ok: false, skipped: true };
@@ -602,6 +680,7 @@ export function createAppServer(dataDir, options = {}) {
   const gasPullNepFn = options.pullNepFromGasWebApp || pullNepFromGasWebApp;
   const requireAuth = options.requireAuth !== false;
   const customOtpSender = options.sendOtpEmail;
+  const customApprovalSender = options.sendApprovalEmail;
 
   const handler = async (req, res) => {
     if (!res.req) res.req = req;
@@ -850,6 +929,8 @@ export function createAppServer(dataDir, options = {}) {
         const emailHint = query.email ? decodeURIComponent(query.email).trim() : '';
         try {
           const body = await readJsonBody(req);
+          const existingBefore = store.findUserById(userId) || store.findUserByEmail(emailHint || userId);
+          const prevStatus = existingBefore?.status || '';
           const user = store.updateUserStatus(userId || emailHint, body, sessionUser || 'admin');
           const fullRecord = store.findUserById(user.id);
           let gasPushResult = null;
@@ -865,10 +946,25 @@ export function createAppServer(dataDir, options = {}) {
               new Promise((resolve) => setTimeout(() => resolve(null), 1200))
             ]);
           }
+          let approvalNotification = null;
+          if (user.status === 'approved' && prevStatus !== 'approved') {
+            approvalNotification = await sendAccountApprovalEmailNotification(
+              store,
+              {
+                email: user.email,
+                name: user.name,
+                province: user.province,
+                role: user.role,
+                approvedBy: user.approvedBy
+              },
+              { customSender: customApprovalSender, gasPushFn }
+            ).catch((err) => ({ sent: false, channel: 'error', reason: err.message }));
+          }
           return sendJson(res, 200, {
             ok: true,
             user,
             gasPushResult,
+            approvalNotification,
             users: store.listPublicUsers(),
             pendingCount: store.getPendingUserCount()
           });
