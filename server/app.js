@@ -1585,13 +1585,15 @@ export function createAppServer(dataDir, options = {}) {
             pushResults.push({ id: row.id, pushRes });
           }
 
-          // Direct fetch from provincial sheet to ensure full alignment
-          await performProvincialSync(store, {
-            scopeCode,
-            gasPullFn,
-            fetchXlsxFn: options.fetchGoogleSheetXlsx || fetchGoogleSheetXlsx,
-            force: true
-          });
+          // Direct fetch from provincial sheet to ensure full alignment (best-effort)
+          try {
+            await performProvincialSync(store, {
+              scopeCode,
+              gasPullFn,
+              fetchXlsxFn: options.fetchGoogleSheetXlsx || fetchGoogleSheetXlsx,
+              force: true
+            });
+          } catch (_) {}
 
           const scopedRows = store.getScopedLeaseholdRows(scopeCode);
           return sendJson(res, 200, {

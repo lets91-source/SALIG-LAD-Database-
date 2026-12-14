@@ -4251,7 +4251,11 @@ test('Option A: Dedicated Leasehold tab across provincial Google Sheets & Region
 
   const { server, store } = createAppServer(dir, {
     requireAuth: false,
-    pushToGasWebApp: mockGasPush
+    pushToGasWebApp: mockGasPush,
+    pullFromGasWebApp: async () => ({ ok: true, optool: {}, milestoneData: [] }),
+    fetchGoogleSheetXlsx: async () => {
+      throw new Error('offline mock');
+    }
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
