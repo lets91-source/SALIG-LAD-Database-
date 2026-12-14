@@ -6088,6 +6088,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
               `
             : ''
           }
+              <th>TARGET YEAR</th>
               <th>
                 <button
                   type="button"
@@ -6112,7 +6113,7 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
             ${pagedRows.length === 0
         ? `
               <tr>
-                <td colspan="${10 + cfg.dates.length}" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
+                <td colspan="${11 + cfg.dates.length}" class="text-center" style="padding:28px 14px;color:var(--text-muted);">
                   <div style="font-size:15px;font-weight:700;margin-bottom:4px;">No ${esc(cfg.tabName)} records match the selected filters</div>
                   <div style="font-size:12px;">Try clearing search or changing the province / date status filters.</div>
                 </td>
@@ -6163,6 +6164,9 @@ export function renderMilestoneWhereaboutsView(ctx, cfg) {
                 })
                 .join('')}
                     ${cfg.extraColValue ? `<td style="font-size:11.5px;">${cfg.extraColValue(r)}</td>` : ''}
+                    <td>
+                      ${r.targetYear ? `<span class="badge badge-gray">${esc(formatYearDisplay(r.targetYear))}</span>` : '<span class="text-muted">—</span>'}
+                    </td>
                     <td>
                       <span class="badge ${esc(r.stageBadge)}" style="font-weight:700;">${esc(r.stage)}</span>
                     </td>
@@ -8322,6 +8326,7 @@ export const DEFAULT_OPTOOL_PREVIEW_KEYS = {
     'carpable',
     'ladStatus',
     'workability',
+    'year',
     'marpoConcerned'
   ],
   'CF(DOC)': DEFAULT_OPTOOL_CF_PREVIEW_KEYS,

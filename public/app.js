@@ -3675,7 +3675,7 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
 
   const renderRowsHtml = (rows) => {
     if (!rows.length) {
-      return `<tr><td colspan="7" style="text-align:center; padding: 24px; color: #64748b;">No matching landholdings found for this filter.</td></tr>`;
+      return `<tr><td colspan="8" style="text-align:center; padding: 24px; color: #64748b;">No matching landholdings found for this filter.</td></tr>`;
     }
     return rows.slice(0, 150).map((r) => {
       const lhidKey = String(r.lhid || r.LHID || '').trim().toLowerCase();
@@ -3686,6 +3686,7 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
       const brgy = r.barangay || db.barangay || '—';
       const arb = r.arbName || r.nameOfArb || db.landOwner || '—';
       const area = Number(r.areaHas || r.areaHas1 || r.carpable || r.totalArea || db.totalArea || db.carpable || 0) || 0;
+      const targetYear = formatYearDisplay(r.targetYear || r['Target Year'] || r['Year Target'] || r.year || db.year || db.targetYear || '') || '—';
       const status = r.currentStatus || r.status || (r.dateRegistered ? 'Registered' : r.dateTransLbpAoc ? 'Trans LBP' : 'Active');
 
       return `
@@ -3696,6 +3697,7 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
           <td>${esc(brgy)}</td>
           <td style="font-weight: 500;">${esc(arb)}</td>
           <td style="text-align: right; font-weight: 600;">${area.toFixed(4)}</td>
+          <td>${esc(targetYear)}</td>
           <td><span class="badge badge-blue">${esc(status)}</span></td>
         </tr>
       `;
@@ -3725,6 +3727,7 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
               <th>Barangay</th>
               <th>Name of ARB / Landowner</th>
               <th style="text-align: right;">Area (ha)</th>
+              <th>Target Year</th>
               <th>Status / Stage</th>
             </tr>
           </thead>
@@ -3758,7 +3761,7 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
 
   // Export CSV
   document.getElementById('btn-exec-export-csv')?.addEventListener('click', () => {
-    const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'ARB / Landowner', 'Area (ha)', 'Status'];
+    const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'ARB / Landowner', 'Area (ha)', 'Target Year', 'Status'];
     const csvRows = [headers.join(',')];
     filtered.forEach((r) => {
       const lhidKey = String(r.lhid || r.LHID || '').trim().toLowerCase();
@@ -3769,9 +3772,10 @@ function openExecLandholdingsModal(msKey = 'ALL', provCode = 'ALL') {
       const brgy = r.barangay || db.barangay || '';
       const arb = r.arbName || r.nameOfArb || db.landOwner || '';
       const area = Number(r.areaHas || r.areaHas1 || r.carpable || r.totalArea || db.totalArea || db.carpable || 0) || 0;
+      const targetYear = formatYearDisplay(r.targetYear || r['Target Year'] || r['Year Target'] || r.year || db.year || db.targetYear || '') || '';
       const status = r.currentStatus || r.status || '';
 
-      const line = [lhid, prov, muni, brgy, arb, area.toFixed(4), status].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
+      const line = [lhid, prov, muni, brgy, arb, area.toFixed(4), targetYear, status].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
       csvRows.push(line);
     });
 
@@ -6300,6 +6304,7 @@ function exportWhereaboutsCsv(viewKey) {
       carpable: (carpableNum || totalAreaNum).toFixed(4),
       areaHas: (carpableNum || totalAreaNum).toFixed(4),
       currentStatus: row.currentStatus || stage,
+      targetYear: formatYearDisplay(row.targetYear || row['Target Year'] || row['Year Target'] || row.year || db.year || db.targetYear || ''),
       datesMap,
       isAllDatesPopulated,
       stage
@@ -6344,7 +6349,7 @@ function exportWhereaboutsCsv(viewKey) {
   }
 
   const dateHeaders = cfg.dates.map((d) => d.label.replace(/\n/g, ' '));
-  const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'TitleNumber', 'LandOwner', 'MARPO Concerned', 'Total_Area_HAS', 'CARPable_HAS', ...dateHeaders, 'Whereabouts_Status'];
+  const headers = ['LHID', 'Province', 'Municipality', 'Barangay', 'TitleNumber', 'LandOwner', 'MARPO Concerned', 'Total_Area_HAS', 'CARPable_HAS', ...dateHeaders, 'Target_Year', 'Whereabouts_Status'];
   const headerLine = headers.map((h) => `"${h}"`).join(',');
   const lines = rows.map((r) => {
     const dateVals = cfg.dates.map((d) => r.datesMap[d.key] || 'Pending');
@@ -6359,6 +6364,7 @@ function exportWhereaboutsCsv(viewKey) {
       r.totalArea,
       r.carpable,
       ...dateVals,
+      r.targetYear || '—',
       r.stage
     ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
   });

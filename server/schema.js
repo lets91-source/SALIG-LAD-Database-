@@ -702,6 +702,7 @@ export const OPTOOL_PREVIEW_COLUMNS = {
     'carpable',
     'ladStatus',
     'workability',
+    'year',
     'marpoConcerned'
   ],
   'CF(DOC)': [

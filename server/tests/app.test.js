@@ -295,6 +295,7 @@ test('Schema & Region VIII Registry integrity', () => {
     'carpable',
     'ladStatus',
     'workability',
+    'year',
     'marpoConcerned'
   ]);
 
@@ -421,7 +422,7 @@ test('HTTP Server end-to-end API routes', async () => {
     assert.equal(bootRes.status, 200);
     const boot = await bootRes.json();
     assert.equal(boot.schemas.registry.length, 7);
-    assert.equal(boot.schemas.optoolPreviewCols.Database.length, 16);
+    assert.equal(boot.schemas.optoolPreviewCols.Database.length, 17);
     assert.ok(boot.gasScript.includes('runRegionalETL'));
     assert.ok(boot.gasHtml.includes('getHubBootstrap'));
 
@@ -6836,6 +6837,9 @@ test('Test 66: MARPO Concerned (First Name, Middle Name, Last Name) added to Dat
         whereaboutsColPage: 1
       }, WHEREABOUTS_CONFIGS[wKey]);
       assert.ok(wHtml.includes('MARPO Concerned'), `${wKey} ledger includes MARPO Concerned column`);
+      if (wKey !== 'survey-whereabouts') {
+        assert.ok(wHtml.includes('TARGET YEAR'), `${wKey} ledger includes TARGET YEAR column`);
+      }
       assert.ok(wHtml.includes(sampleMarpo), `${wKey} ledger displays linked MARPO Concerned value`);
     }
 
